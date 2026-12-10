@@ -274,7 +274,7 @@ body.insess{overflow:hidden}
 'use strict';
 /* ===================== Utilities ===================== */
 const VERSION = '7.0';
-const PLAN_VERSION = 2;
+const PLAN_VERSION = 3;
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -359,22 +359,28 @@ const DEFAULT_EX = [
   ['ccr', 'Cable Crunch', 'Core', 3, 10, 15, 2.5, 60, 'Kabel'],
   ['pal', 'Pallof Press Kabel', 'Core', 3, 10, 12, 2.5, 60, 'Kabel'],
   ['stp', 'Step-up KH Bank', 'Beine vorn', 3, 8, 12, 2, 90, 'KH'],
-  ['clat', 'Seitheben Kabel einarmig', 'Schultern', 3, 12, 15, 2.5, 60, 'Kabel'],
+  ['clat', 'Seitheben Kabel einarmig (Zug 2:1)', 'Schultern', 3, 12, 15, 2.5, 60, 'Kabel'],
+  ['crdl', 'Rumänisches Kreuzheben Kabel', 'Beine hinten', 3, 10, 12, 2.5, 90, 'Kabel'],
+  ['cfly', 'Kabel Fly hoch zu tief', 'Brust', 3, 12, 15, 2.5, 60, 'Kabel'],
+  ['icfly', 'Schrägbank Kabel Fly', 'Brust', 3, 10, 12, 2.5, 75, 'Kabel'],
+  ['srow', 'Kabelrudern einarmig (Zug 2:1)', 'Rücken', 3, 8, 12, 2.5, 75, 'Kabel'],
+  ['ccurl', 'Kabel Curl gerade Stange', 'Bizeps', 3, 10, 12, 2.5, 60, 'Kabel'],
+  ['icc', 'Schrägbank Kabel Curl', 'Bizeps', 3, 10, 12, 2.5, 60, 'Kabel'],
 ];
 // Full body plan: rolling A, B, C. D is an optional upper body bonus that never shifts the cycle.
 const PLAN = {
-  a: [['gob', 4], ['fbp', 4], ['lpd', 3], ['clc', 2], ['lat', 2], ['tpd', 3], ['calf', 3]],
-  b: [['rdl', 4], ['sdp', 3], ['row', 3], ['ccp', 3], ['fp', 3], ['ham', 3], ['ccr', 2]],
-  c: [['bss', 3], ['ibp', 3], ['dbr', 3], ['hth', 3], ['ote', 3], ['icurl', 3], ['calf', 2]],
+  a: [['gob', 3], ['ccp', 3], ['lpdc', 3], ['clc', 2, 's1'], ['clat', 2, 's1'], ['tpd', 3, 's2'], ['calf', 3, 's2']],
+  b: [['crdl', 3], ['sdp', 3], ['row', 3], ['cfly', 2, 's1'], ['fp', 2, 's1'], ['ccurl', 3, 's2'], ['ccr', 2, 's2']],
+  c: [['bss', 3], ['icfly', 3], ['srow', 3], ['hth', 3, 's1'], ['calf', 3, 's1'], ['ote', 2, 's2'], ['icc', 2, 's2']],
   d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
 };
 const defaultDays = () => Object.fromEntries(Object.entries(PLAN).map(([k, v]) => [k, v.map(([id, sets, ss]) => ss ? { id, sets, ss } : { id, sets })]));
 const DB_DEFAULT = [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36];
 const MAIN_DAYS = ['a', 'b', 'c'];
 const DAYMETA = {
-  a: { name: 'Tag A', focus: 'Kniebeuge, Bankdrücken, Latzug', col: 'da' },
-  b: { name: 'Tag B', focus: 'Kreuzheben, Schulter, Rudern', col: 'db' },
-  c: { name: 'Tag C', focus: 'Einbein, Hip Thrust, Schrägbank', col: 'dc' },
+  a: { name: 'Tag A', focus: 'Kniebeuge, Kabelpresse, Latzug', col: 'da' },
+  b: { name: 'Tag B', focus: 'Kabel-Kreuzheben, Schulter, Rudern', col: 'db' },
+  c: { name: 'Tag C', focus: 'Einbein, Kabel-Fly, Hip Thrust', col: 'dc' },
   d: { name: 'Bonus D', focus: 'Schultern, Rücken, Arme und Rumpf, leicht', col: 'dd', bonus: true },
   x: { name: 'Nach Maß', focus: 'Von Claude gebaut', col: 'dd', bonus: true, custom: true },
   // legacy keys from the PPL version, only for showing old history
@@ -395,7 +401,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 4, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 5, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     ramp: { start: now },
     settings: {
       name: 'Mauricio', goalW: 85, weeklyTarget: 3, cardioTarget: 2,
@@ -441,6 +447,13 @@ const MIGRATIONS = [
     const ends = (s.sessions || []).map(x => x.end || x.start || 0), last = ends.length ? Math.max(...ends) : 0;
     if (!last || Date.now() - last > 21 * 86400000) s.ramp = { start: Date.now() };
     s.schema = 4;
+  },
+  // 4 -> 5: cable-heavy plan v3 (45 minutes, supersets), six new cable exercises. History stays untouched.
+  s => {
+    const ex = defaultExercises();
+    s.exercises = s.exercises || {};
+    for (const k of Object.keys(ex)) if (!s.exercises[k]) s.exercises[k] = ex[k];
+    s.days = defaultDays(); s.planV = 3; s.schema = 5;
   },
 ];
 function migrate(s) {
