@@ -13,7 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='30%25' r='75%25'%3E%3Cstop offset='0' stop-color='%23FFD98A'/%3E%3Cstop offset='.5' stop-color='%23DE8F17'/%3E%3Cstop offset='1' stop-color='%238A4F05'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100' height='100' rx='22' fill='%232E3841'/%3E%3Ccircle cx='50' cy='50' r='34' fill='url(%23g)'/%3E%3Cellipse cx='39' cy='36' rx='11' ry='7' fill='%23fff' opacity='.5' transform='rotate(-28 39 36)'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" id="ati">
+<link rel="apple-touch-icon" id="ati" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{
   /* Sprinklr palette. Space Gray base and its shades, primaries for hierarchy, Ocean Blue for UI buttons. */
@@ -245,6 +246,14 @@ body.insess{overflow:hidden}
 .cmp img{width:100%;border-radius:16px;display:block;aspect-ratio:3/4;object-fit:cover;background:var(--s2)}
 .bodymap{display:flex;justify-content:center;gap:18px}
 .bodymap svg{height:240px;width:auto}
+.qbar{display:flex;gap:8px;margin-bottom:8px}
+.qbar button{flex:1;min-height:40px;border-radius:14px;background:rgba(255,255,255,.08);font-weight:700;font-size:14px;color:var(--tx)}
+.qbar button.on{background:var(--amber);color:var(--deep)}
+.tbars{display:flex;align-items:flex-end;gap:6px;height:110px;margin-top:10px}
+.tb{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.tb i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:var(--da);min-height:3px}
+.tb small{font-size:9.5px;color:var(--mu2)}
+.tcell{min-width:26px;text-align:center;border-radius:8px;padding:4px 0;font-size:12px;font-weight:700}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:380px){.restdock .ring{display:none}.restdock button{padding:8px 9px}}
 
@@ -264,7 +273,8 @@ body.insess{overflow:hidden}
 <script>
 'use strict';
 /* ===================== Utilities ===================== */
-const VERSION = '6.1';
+const VERSION = '7.0';
+const PLAN_VERSION = 2;
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -344,27 +354,34 @@ const DEFAULT_EX = [
   ['clc', 'Beinbeuger Kabel', 'Beine hinten', 3, 10, 15, 2.5, 60, 'Kabel'],
   ['calf', 'Wadenheben KH', 'Waden', 3, 12, 20, 2, 60, 'KH'],
   ['plk', 'Plank', 'Core', 3, 30, 60, 5, 60, 'Zeit', 't'],
+  ['hth', 'Hip Thrust KH Bank', 'Beine hinten', 3, 8, 12, 2, 90, 'KH'],
+  ['ccp', 'Brustpresse Kabel stehend', 'Brust', 3, 10, 15, 2.5, 90, 'Kabel'],
+  ['ccr', 'Cable Crunch', 'Core', 3, 10, 15, 2.5, 60, 'Kabel'],
+  ['pal', 'Pallof Press Kabel', 'Core', 3, 10, 12, 2.5, 60, 'Kabel'],
+  ['stp', 'Step-up KH Bank', 'Beine vorn', 3, 8, 12, 2, 90, 'KH'],
+  ['clat', 'Seitheben Kabel einarmig', 'Schultern', 3, 12, 15, 2.5, 60, 'Kabel'],
 ];
 // Full body plan: rolling A, B, C. D is an optional upper body bonus that never shifts the cycle.
 const PLAN = {
-  a: [['gob', 3], ['fbp', 3], ['lpd', 3], ['clc', 2], ['lat', 2], ['tpd', 2]],
-  b: [['rdl', 3], ['sdp', 3], ['row', 3], ['dfly', 2], ['fp', 2], ['ham', 2]],
-  c: [['bss', 3], ['ibp', 3], ['dbr', 3], ['sap', 2], ['ote', 2], ['icurl', 2], ['plk', 2]],
-  d: [['ifly', 3], ['lpdc', 3], ['lat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['calf', 3]],
+  a: [['gob', 4], ['fbp', 4], ['lpd', 3], ['clc', 2], ['lat', 2], ['tpd', 3], ['calf', 3]],
+  b: [['rdl', 4], ['sdp', 3], ['row', 3], ['ccp', 3], ['fp', 3], ['ham', 3], ['ccr', 2]],
+  c: [['bss', 3], ['ibp', 3], ['dbr', 3], ['hth', 3], ['ote', 3], ['icurl', 3], ['calf', 2]],
+  d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
 };
 const defaultDays = () => Object.fromEntries(Object.entries(PLAN).map(([k, v]) => [k, v.map(([id, sets, ss]) => ss ? { id, sets, ss } : { id, sets })]));
 const DB_DEFAULT = [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36];
 const MAIN_DAYS = ['a', 'b', 'c'];
 const DAYMETA = {
-  a: { name: 'Tag A', focus: 'Kniebeuge-Fokus', col: 'da' },
-  b: { name: 'Tag B', focus: 'Hüftbeuge-Fokus', col: 'db' },
-  c: { name: 'Tag C', focus: 'Einbein-Fokus', col: 'dc' },
-  d: { name: 'Bonus D', focus: 'Oberkörper, kurz und leicht', col: 'dd', bonus: true },
+  a: { name: 'Tag A', focus: 'Kniebeuge, Bankdrücken, Latzug', col: 'da' },
+  b: { name: 'Tag B', focus: 'Kreuzheben, Schulter, Rudern', col: 'db' },
+  c: { name: 'Tag C', focus: 'Einbein, Hip Thrust, Schrägbank', col: 'dc' },
+  d: { name: 'Bonus D', focus: 'Schultern, Rücken, Arme und Rumpf, leicht', col: 'dd', bonus: true },
+  x: { name: 'Nach Maß', focus: 'Von Claude gebaut', col: 'dd', bonus: true, custom: true },
   // legacy keys from the PPL version, only for showing old history
   push: { name: 'Push', col: 'dc', legacy: true }, pull: { name: 'Pull', col: 'db', legacy: true },
   legs: { name: 'Legs', col: 'da', legacy: true }, pushb: { name: 'Push+', col: 'dc', legacy: true }, pullb: { name: 'Pull+', col: 'db', legacy: true },
 };
-const PLAN_DAYS = Object.keys(DAYMETA).filter(k => !DAYMETA[k].legacy);
+const PLAN_DAYS = Object.keys(DAYMETA).filter(k => !DAYMETA[k].legacy && !DAYMETA[k].custom);
 const dayEntries = d => (S.days[d] || []).filter(x => x && S.exercises[x.id]);
 const MUSCLES = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine vorn', 'Beine hinten', 'Waden', 'Core'];
 const SET_TARGET = { Brust: [10, 16], 'Rücken': [10, 18], Schultern: [8, 16], Bizeps: [6, 14], Trizeps: [6, 14], 'Beine vorn': [8, 14], 'Beine hinten': [6, 12], Waden: [6, 12], Core: [0, 10] };
@@ -378,7 +395,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 3, createdAt: now, updatedAt: now,
+    schema: 4, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     ramp: { start: now },
     settings: {
       name: 'Mauricio', goalW: 85, weeklyTarget: 3, cardioTarget: 2,
@@ -413,6 +430,17 @@ const MIGRATIONS = [
     const d = s.days && s.days.d;
     if (Array.isArray(d)) d.forEach(x => { if (x && (x.id === 'ham' || x.id === 'tpd')) x.ss = 's1'; });
     s.schema = 3;
+  },
+  // 3 -> 4: rebuilt plan (new exercises, new A/B/C/D), coach and override stores. History stays untouched.
+  s => {
+    const ex = defaultExercises();
+    s.exercises = s.exercises || {};
+    for (const k of Object.keys(ex)) if (!s.exercises[k]) s.exercises[k] = ex[k];
+    s.days = defaultDays();
+    s.planV = 2; s.coach = s.coach || []; s.adj = s.adj || {};
+    const ends = (s.sessions || []).map(x => x.end || x.start || 0), last = ends.length ? Math.max(...ends) : 0;
+    if (!last || Date.now() - last > 21 * 86400000) s.ramp = { start: Date.now() };
+    s.schema = 4;
   },
 ];
 function migrate(s) {
@@ -546,6 +574,15 @@ function hitMax(entry, ex, n) {
 function allBelowMin(entry, ex) { return entry.sets.every(x => x.r < ex.min); }
 // Double progression: top of the range in two sessions in a row at the same weight => weight up.
 function suggest(exId, before, planned) {
+  const b = suggestBase(exId, before, planned), ex = S.exercises[exId], a = !before && S.adj && S.adj[exId];
+  if (b && ex && a && a.w > 0 && !isTime(ex) && Date.now() - a.t < 14 * DAYMS) {
+    const w = snapW(ex, a.w, 0), rp = b.sets.length ? b.sets : [{ r: ex.min }];
+    b.sets = b.sets.map((x, i) => ({ w, r: x.r })); b.kind = w >= b.w ? 'up' : 'down'; b.w = w;
+    b.why = 'Coach: ' + (a.why || 'Anpassung') + ' ' + fmt(w, 2) + ' kg.';
+  }
+  return b;
+}
+function suggestBase(exId, before, planned) {
   const ex = S.exercises[exId]; if (!ex) return null;
   const base = suggestCore(exId, before, planned || ex.sets);
   const R = rampInfo(before);
@@ -857,7 +894,7 @@ function deloadInfo() {
   const trained = A.weekList.filter(w => fromKey(w.k) >= weekStart(since || 0) && w.lifts >= 2 && w.k !== A.nowWk).length;
   const rec = S.recovery.slice().sort((a, b) => b.t - a.t).slice(0, 5);
   const lowRec = rec.length === 5 && daysBetween(rec[0].t, now) <= 1 && sum(rec.map(r => r.score)) / 5 < 60;
-  if (trained >= 7) return { active: false, recommend: true, reason: trained + ' Trainingswochen am Stück. Eine leichte Woche lässt Gelenke und Nervensystem aufholen.' };
+  if (trained >= 5) return { active: false, recommend: true, reason: trained + ' Trainingswochen am Stück. Eine leichte Woche lässt Gelenke und Nervensystem aufholen.' };
   if (lowRec && trained >= 3) return { active: false, recommend: true, reason: 'Deine Erholung liegt seit fünf Tagen unter 60.' };
   return { active: false, weeksIn: trained };
 }
@@ -1249,6 +1286,7 @@ function vHome() {
   ${egg ? `<div class="note amber" style="margin-bottom:10px">${egg.e} ${esc(egg.t)}</div>` : ''}
   <div class="bento">
     ${hero}
+    ${upgradeCards()}
     ${offerD ? `<div class="b w2 short row" role="button" data-act="start" data-day="d" style="flex-direction:row;align-items:center;gap:12px"><span class="dot bg-dd"></span><span class="grow sm"><b>Wochenziel steht.</b> Lust auf Bonus D? Oberkörper, etwa 35 Minuten.</span><span class="chip">Starten</span></div>` : ''}
     ${DL.recommend ? `<div class="b w2 short"><p class="lbl c-amber">${icon('bolt')} Deload empfohlen</p><p class="sm" style="margin-top:6px">${esc(DL.reason)} Eine Woche mit halben Sätzen und etwa 90 % der Gewichte.</p><div class="row" style="margin-top:12px"><button class="btn pri" data-act="deloadStart" style="min-height:40px">Deload starten</button><button class="btn ghost" data-act="deloadSkip" style="min-height:40px">Später</button></div></div>` : ''}
     ${showRecap ? `<div class="b w2 short" role="button" data-act="recap" data-mk="${recapMk}" style="background:radial-gradient(90% 120% at 100% 0%,rgba(0,186,233,.28),transparent 60%),var(--s1)"><p class="lbl">${icon('spark')} Monatsrückblick</p><p style="font-weight:800;font-size:18px;margin-top:6px">Dein ${monthName(recapMk).split(' ')[0]} in Bildern</p><p class="mu sm">Antippen zum Ansehen</p></div>` : ''}
@@ -1296,6 +1334,8 @@ function vHist() {
     ${A.list.length ? `<div class="list">${A.list.slice().reverse().map(s => { const i = sessInfo(s.id), dm = DAYMETA[s.day] || { name: s.day, col: 'amber' };
       return `<button class="li" data-act="sessDetail" data-id="${s.id}"><span class="dot bg-${dm.col}"></span><span class="grow"><span class="t">${dm.name}</span>${s.quick ? ' <span class="chip" style="padding:2px 8px;font-size:10px">30 min</span>' : ''}${s.deload ? ' <span class="chip" style="padding:2px 8px;font-size:10px">Deload</span>' : ''} <span class="mu sm">${fmtDate(s.start, true)}</span><br><span class="mu sm">${i.setsDone} Sätze, ${fmtK(i.vol)} kg, ${fmtMin(s.end - s.start)}${i.prs ? ', ' + i.prs + ' Rekord' + (i.prs > 1 ? 'e' : '') : ''}</span></span><span class="mu sm">+${i.glanz}</span></button>`; }).join('')}</div>` : '<p class="empty">Noch keine Einheiten. Deine erste wartet auf dem Heute-Tab.</p>'}
     </div>`;
+  } else if (SUB.hist === 'trend') {
+    body = trendHTML();
   } else if (SUB.hist === 'ex') {
     const ids = Object.keys(S.exercises).sort((a, b) => (A.series[b] ? 1 : 0) - (A.series[a] ? 1 : 0) || S.exercises[a].name.localeCompare(S.exercises[b].name));
     body = `<div class="sec"><div class="list">${ids.map(id => { const ex = S.exercises[id], sr = A.series[id], m = A.mastery.find(x => x.id === id);
@@ -1307,7 +1347,7 @@ function vHist() {
       return `<div class="li"><span class="swatch" style="background:${muscleFill(m, ws)}"></span><span class="grow t">${m}</span><span class="mu sm">${v} Sätze${lo ? ', Ziel ' + lo + ' bis ' + hi : ''}</span><span class="sm" style="min-width:64px;text-align:right">${st}</span></div>`; }).join('')}</div>
     <p class="mu xs" style="margin-top:8px">In den Comeback- und Deload-Wochen liegst du bewusst unter den Zielen.</p>`;
   }
-  return `<h1>Verlauf</h1><div style="margin-top:14px">${seg('hist', [['sess', 'Einheiten'], ['ex', 'Übungen'], ['mus', 'Muskeln']])}</div>${body}`;
+  return `<h1>Verlauf</h1><div style="margin-top:14px">${seg('hist', [['sess', 'Einheiten'], ['ex', 'Übungen'], ['mus', 'Muskeln'], ['trend', 'Trends']])}</div>${body}`;
 }
 
 /* ===================== Body ===================== */
@@ -1333,7 +1373,7 @@ function vBody() {
     ${b.length ? `<div class="sec"><h2>Messungen</h2><div class="list">${b.slice().reverse().slice(0, 30).map(x => `<button class="li" data-act="delBody" data-t="${x.t}"><span class="grow">${fmtDate(x.t, true)}</span><span class="mu sm">${x.fat ? fmt(x.fat, 1) + ' %' : ''}</span><span style="font-weight:800;min-width:60px;text-align:right">${fmt(x.w, 1)} kg</span></button>`).join('')}</div><p class="mu xs" style="margin-top:6px">Tippe auf eine Messung, um sie zu löschen.</p></div>` : ''}`;
   } else if (SUB.body === 'photos') {
     const ph = S.photos.slice().sort((a, b) => b.t - a.t);
-    body = `<div class="sec row"><button class="btn pri grow" data-act="addPhoto">${icon('cam').replace('<svg', '<svg width="18" height="18"')} Foto aufnehmen</button>${ph.length >= 2 ? '<button class="btn ghost" data-act="comparePhotos">Vergleich</button>' : ''}</div>
+    body = `<div class="sec row"><button class="btn pri grow" data-act="addPhoto">${icon('cam').replace('<svg', '<svg width="18" height="18"')} Foto aufnehmen</button>${ph.length >= 2 ? '<button class="btn ghost" data-act="comparePhotos">Vergleich</button><button class="btn ghost" data-act="photoAI">Claude</button>' : ''}</div>
     <p class="mu xs" style="margin-top:8px">Fotos bleiben nur auf diesem Gerät. Sie werden weder synchronisiert noch im Backup gespeichert. Gleiches Licht und gleiche Pose machen den Vergleich ehrlich.</p>
     ${ph.length ? `<div class="sec photos">${ph.map(p => `<button data-act="photoMenu" data-id="${p.id}"><img data-photo="${p.id}" alt="Fortschrittsfoto vom ${fmtDate(p.t, true)}"><small>${fmtDate(p.t, true)}</small></button>`).join('')}</div>` : '<p class="empty">Noch keine Fotos. Eins pro Monat reicht völlig.</p>'}`;
   } else if (SUB.body === 'rec') {
@@ -1526,7 +1566,8 @@ function summaryHTML() {
   <button class="btn ghost wide" style="margin-top:12px" data-act="addEx">Übung hinzufügen</button>`;
 }
 function refreshSummary() { const el = $('#card-' + FX.cards.length + ' .fx-in'); if (el && document.activeElement && !el.contains(document.activeElement)) el.innerHTML = summaryHTML(); }
-function renderDock() {
+function renderDock() { renderDockBase(); const dk = $('#dock'); if (dk && S.draft) { const q = quickBar(); if (q) dk.insertAdjacentHTML('afterbegin', q); } }
+function renderDockBase() {
   const dk = $('#dock'); if (!dk || !S.draft) return;
   if (Timer.mode) { Timer.draw(); return; }
   const d = S.draft, c = FX.cur;
@@ -1583,7 +1624,7 @@ function finishSession(force) {
     S.draft = null; save(); seenSync(); render(); toast('Gespeichert'); return;
   }
   const before = analyze(), g0 = before.glanz, r0 = before.rank.i, ach0 = new Set(before.ach.filter(a => a.on).map(a => a.id)), wk0 = { ...(before.weeks[before.nowWk] || {}) };
-  S.sessions.push(clean); S.draft = null; save();
+  S.sessions.push(clean); S.draft = null; if (S.adj) clean.ex.forEach(e => { delete S.adj[e.id]; }); save(); updateBadge();
   const A = analyze(), info = sessInfo(clean.id);
   showReport(clean, info, A.glanz - g0, A.rank.i > r0 ? A.rank.i : -1, A.ach.filter(a => a.on && !ach0.has(a.id)), wk0, A);
   seenSync();
@@ -1769,7 +1810,8 @@ function settingsView() {
     <button class="btn danger wide" style="margin-top:16px" data-act="askReset">Alle Daten löschen</button>
     <p class="mu xs" style="margin-top:12px">Murmel ${VERSION}, Schema ${S.schema}. ${S.sessions.length} Einheiten, ${S.body.length} Messungen.</p></div></div>
   <div class="sec"><h2>Murmel-Tagebuch</h2><div class="panel"><p class="mu sm">Für den Wochenrückblick per Claude. Der Schlüssel bleibt nur auf diesem Gerät.</p>
-    <label class="lb">Anthropic API-Schlüssel</label><input class="f" type="password" id="apiKey" value="${esc(localStorage.getItem('murmel:apikey') || '')}" placeholder="sk-ant-…"><button class="btn ghost wide" style="margin-top:10px" data-act="saveKey">Schlüssel speichern</button></div></div>`);
+    <label class="lb">Anthropic API-Schlüssel</label><input class="f" type="password" id="apiKey" value="${esc(localStorage.getItem('murmel:apikey') || '')}" placeholder="sk-ant-…"><button class="btn ghost wide" style="margin-top:10px" data-act="saveKey">Schlüssel speichern</button></div></div>
+  ${upgradeSettings()}`);
   Backup.listInto('#snaps');
 }
 
@@ -2269,6 +2311,342 @@ const ACT = {
   diary: () => writeDiary(),
 };
 
+/* ===================== Claude helper ===================== */
+async function askClaude(system, content, max) {
+  const key = getKey(); if (!key) throw new Error('NOKEY');
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: max || 1200, system, messages: [{ role: 'user', content }] }),
+  });
+  const d = await r.json(); if (!r.ok) throw new Error((d.error && d.error.message) || 'API-Fehler');
+  return (d.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+}
+function parseJSONReply(t) {
+  const m = String(t).match(/\{[\s\S]*\}/); if (!m) throw new Error('Antwort nicht lesbar');
+  return JSON.parse(m[0]);
+}
+const NOKEY_HTML = '<p style="font-size:17px;font-weight:600">Dafür brauchst du den Anthropic-Schlüssel.</p><p class="mu sm" style="margin-top:8px">Trage ihn in den Einstellungen unter Murmel-Tagebuch ein. Er bleibt nur auf diesem Gerät.</p><button class="btn pri wide" style="margin-top:14px" data-act="closeSheetSettings">Zu den Einstellungen</button>';
+const STYLE_RULE = ' Schreibe auf Deutsch, in schlichter natürlicher Sprache, ohne Gedankenstriche, ohne Emojis, ohne Floskeln.';
+function busySheet(msg) { sheet('<p style="font-size:17px;font-weight:600">' + esc(msg) + '</p><div class="bar" style="margin-top:14px"><i style="width:60%"></i></div><p class="mu xs" style="margin-top:10px">Das dauert meist 5 bis 15 Sekunden.</p>'); }
+function errSheet(e) { if (e && e.message === 'NOKEY') return sheet(NOKEY_HTML); sheet('<p style="font-size:17px;font-weight:600">Das hat nicht geklappt</p><p class="mu sm" style="margin-top:8px">' + esc((e && e.message) || 'Unbekannter Fehler') + '</p><button class="btn ghost wide" style="margin-top:14px" data-act="closeSheet">Schließen</button>'); }
+
+/* ===================== AI coach ===================== */
+let COACH_PEND = [];
+function coachFacts() {
+  const A = analyze(), nxt = A.cyc.next, lifts = [];
+  for (const x of dayEntries(nxt)) {
+    const ex = S.exercises[x.id], h = exHistory(x.id, 0, true).slice(-6), sg = suggest(x.id, undefined, x.sets);
+    lifts.push({
+      id: x.id, name: ex.name, muskel: ex.muscle, bereich: ex.min + '-' + ex.max + (isTime(ex) ? ' s' : ' Wdh.'), saetze: x.sets,
+      verlauf: h.map(e => ({ tag: dayKey(e.t), kg: e.topW, wdh: e.sets.map(s => s.r), anstrengung: e.effort || null })),
+      appVorschlag: { kg: sg.w, grund: sg.why },
+    });
+  }
+  const rec = S.recovery.slice().sort((a, b) => b.t - a.t).slice(0, 7).map(r => ({ tag: dayKey(r.t), score: r.score, hrv: r.hrv || null, schlaf: r.sleep || null }));
+  const tr = bodyTrend(), DL = deloadInfo(), R = rampInfo(), last = A.list[A.list.length - 1];
+  return {
+    ziel: 'Fettabbau bei Kraftzuwachs, Zielgewicht ' + S.settings.goalW + ' kg', gewicht7d: A.avg7 ? round(A.avg7, 1) : null,
+    gewichtTrendKgProWoche: tr ? round(tr.perWeek, 2) : null, tageSeitLetzterEinheit: last ? daysBetween(last.start, Date.now()) : null,
+    naechsterTag: DAYMETA[nxt].name + ', ' + DAYMETA[nxt].focus, uebungen: lifts, erholung: rec, saetzeProMuskel7Tage: weeklySets(7),
+    deload: { aktiv: !!DL.active, empfohlen: !!DL.recommend, trainingswochenSeitDeload: DL.weeksIn || 0 }, comebackPhase: R.phase,
+  };
+}
+const COACH_SYS = 'Du bist ein erfahrener, nüchterner Krafttrainer. Der Nutzer trainiert zu Hause (Kurzhanteln 4 bis 36 kg, Kabelzug, Bank, Laufband) im Ganzkörper-Rhythmus A, B, C, will Fett verlieren und dabei stark bleiben. ' +
+  'Du bekommst seine Daten als JSON. Antworte NUR mit einem JSON-Objekt: {"zusammenfassung": "2 bis 4 Sätze zur Lage", "fokus": "ein Satz, worauf es nächste Woche ankommt", "deload": true/false, "anpassungen": [{"id": "Übungs-ID aus den Daten", "kg": Zahl, "warum": "ein kurzer Satz"}]}. ' +
+  'Anpassungen nur dort, wo der App-Vorschlag klar zu verbessern ist (Stagnation, Erholung schlecht, Rückkehr nach Pause, Kalorien-Defizit). Höchstens 5. kg bei Kurzhanteln pro Hand. Keine Sprünge über 10 Prozent über dem letzten Arbeitsgewicht. Bei Unsicherheit weglassen.' + STYLE_RULE;
+async function coachAI() {
+  if (!getKey()) return sheet(NOKEY_HTML);
+  busySheet('Der Coach schaut sich deine Daten an …');
+  try {
+    const facts = coachFacts();
+    const out = parseJSONReply(await askClaude(COACH_SYS, JSON.stringify(facts), 1100));
+    const ids = new Set(facts.uebungen.map(u => u.id));
+    COACH_PEND = (out.anpassungen || []).filter(a => a && ids.has(a.id) && S.exercises[a.id] && !isTime(S.exercises[a.id]) && num(a.kg) > 0).slice(0, 5).map(a => {
+      const ex = S.exercises[a.id], h = exHistory(a.id, 0, true), lastW = h.length ? h[h.length - 1].topW : 0;
+      let kg = num(a.kg); if (lastW > 0) kg = Math.min(kg, lastW * 1.1);
+      return { id: a.id, kg: snapW(ex, kg, 0), why: String(a.warum || '').slice(0, 160) };
+    });
+    S.coach = (S.coach || []).slice(-9).concat([{ t: Date.now(), text: String(out.zusammenfassung || ''), fokus: String(out.fokus || ''), deload: !!out.deload }]); save({ noSync: true });
+    coachSheet(out);
+  } catch (e) { errSheet(e); }
+}
+function coachSheet(out) {
+  const adj = COACH_PEND.map((a, i) => `<div class="li" style="padding:10px 0;gap:8px;align-items:flex-start"><div class="grow"><p style="font-weight:700">${esc(S.exercises[a.id].name)}</p><p class="mu sm">${esc(a.why)}</p></div><span class="num" style="font-size:20px">${fmt(a.kg, 2)} kg</span></div>`).join('');
+  sheet(`<p class="eyebrow">Coach</p><h2 style="margin-top:4px">Dein Stand</h2><p class="sm" style="margin-top:8px">${esc(out.zusammenfassung || '')}</p>
+    ${out.fokus ? `<div class="note" style="margin-top:12px"><b>Fokus:</b> ${esc(out.fokus)}</div>` : ''}
+    ${out.deload ? `<div class="note amber" style="margin-top:10px">Der Coach empfiehlt eine Deload-Woche.</div>` : ''}
+    ${adj ? `<h3 style="margin-top:16px">Vorschläge fürs nächste Training</h3><div style="margin-top:4px">${adj}</div>
+      <button class="btn pri wide" style="margin-top:12px" data-act="coachApply">Alle übernehmen</button>` : '<p class="mu sm" style="margin-top:14px">Keine Änderungen nötig. Bleib bei den Vorschlägen der App.</p>'}
+    <button class="btn ghost wide" style="margin-top:8px" data-act="closeSheet">Schließen</button>`);
+}
+function coachApply() {
+  S.adj = S.adj || {};
+  for (const a of COACH_PEND) S.adj[a.id] = { w: a.kg, why: a.why || 'Anpassung vom Coach', t: Date.now() };
+  const n = COACH_PEND.length; COACH_PEND = []; save(); closeSheet(); render(); toast(n + (n === 1 ? ' Vorschlag übernommen' : ' Vorschläge übernommen'));
+}
+// Coach offline: the same rule hints the home screen already shows, as a fallback card.
+function upgradeCards() {
+  const A = analyze(), DL = deloadInfo(), blk = DL.active ? 'Deload läuft' : (DL.weeksIn != null ? 'Block-Woche ' + Math.min(5, (DL.weeksIn || 0) + 1) + ' von 5' : '');
+  const lastCoach = (S.coach || []).slice(-1)[0];
+  return `<div class="b w2 short"><div class="row between"><p class="lbl">${icon('bolt')} Coach</p><span class="mu xs">${blk}</span></div>
+    <p class="sm" style="margin-top:6px">${lastCoach && Date.now() - lastCoach.t < 7 * DAYMS ? esc(lastCoach.fokus || lastCoach.text) : 'Frag den Coach nach dem nächsten Schritt oder lass dir eine Einheit nach Maß bauen.'}</p>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn pri grow" data-act="coachAI">Coach fragen</button><button class="btn ghost grow" data-act="builder">Einheit bauen</button></div></div>`;
+}
+
+/* ===================== Session builder ===================== */
+const AVOID = { schulter: 'Schultern', knie: 'Beine vorn', rücken: 'Rücken', ruecken: 'Rücken', brust: 'Brust', bizeps: 'Bizeps', trizeps: 'Trizeps', hüfte: 'Beine hinten', hamstring: 'Beine hinten', wade: 'Waden', waden: 'Waden' };
+const PAIN = /(schmerz|weh|tut |zwick|verspann|verletz|wund|müde|kaputt|zerschossen|muskelkater|sore|angeschlagen|nicht belasten|schonen|ohne)/i;
+function setSeconds(ex) { return 45 + (ex.rest || 90); }
+function fitMinutes(items, minutes) {
+  const out = []; let sec = 5 * 60;
+  for (const it of items) {
+    const ex = S.exercises[it.id]; if (!ex) continue;
+    let n = it.sets || ex.sets;
+    while (n > 1 && sec + n * setSeconds(ex) > minutes * 60) n--;
+    if (sec + n * setSeconds(ex) > minutes * 60 && out.length >= 3) break;
+    out.push({ id: it.id, sets: n }); sec += n * setSeconds(ex);
+  }
+  return out;
+}
+function fallbackBuild(text, minutes) {
+  const t = String(text || '').toLowerCase(), skip = new Set();
+  if (PAIN.test(t)) for (const k of Object.keys(AVOID)) if (t.includes(k)) skip.add(AVOID[k]);
+  const nxt = cycleState().next; let items = dayEntries(nxt).filter(x => !skip.has(S.exercises[x.id].muscle)).map(x => ({ id: x.id, sets: x.sets }));
+  if (items.length < 3) {
+    const ws = weeklySets(7), have = new Set(items.map(x => x.id));
+    const ms = MUSCLES.filter(m => !skip.has(m) && SET_TARGET[m][0] > 0).sort((a, b) => (ws[a] || 0) / SET_TARGET[a][0] - (ws[b] || 0) / SET_TARGET[b][0]);
+    for (const m of ms) { const e = Object.values(S.exercises).find(x => x.muscle === m && !have.has(x.id) && !isTime(x)); if (e) { items.push({ id: e.id, sets: e.sets }); have.add(e.id); } if (items.length >= 5) break; }
+  }
+  return { name: 'Einheit nach Maß', hinweis: skip.size ? 'Ohne ' + [...skip].join(', ') + '.' : '', items: fitMinutes(items, minutes) };
+}
+let BUILD_MIN = 45;
+function builderSheet() {
+  sheet(`<p class="eyebrow">Einheit bauen</p><h2 style="margin-top:4px">Was brauchst du heute?</h2>
+    <textarea class="f" id="bText" rows="3" style="margin-top:12px" placeholder="z. B. Schulter zwickt, nur Beine und Rücken, wenig Zeit"></textarea>
+    <p class="lb">Zeit</p><div class="row" style="gap:6px">${[25, 35, 45, 60].map(m => `<button class="chip ${BUILD_MIN === m ? 'on' : ''}" data-act="bMin" data-m="${m}">${m} min</button>`).join('')}</div>
+    <button class="btn pri wide" style="margin-top:16px" data-act="buildGo">${getKey() ? 'Mit Claude bauen' : 'Bauen'}</button>
+    <p class="mu xs" style="margin-top:8px">${getKey() ? 'Ohne Antwort von Claude baut die App die Einheit nach festen Regeln.' : 'Ohne API-Schlüssel baut die App nach festen Regeln. Mit Schlüssel versteht sie auch freie Wünsche.'}</p>`);
+}
+async function buildGo() {
+  const text = ($('#bText') || {}).value || '', minutes = BUILD_MIN; let res = null;
+  if (getKey()) {
+    busySheet('Die Einheit wird gebaut …');
+    try {
+      const cat = Object.values(S.exercises).map(e => ({ id: e.id, name: e.name, muskel: e.muscle, geraet: e.equip, saetze: e.sets, pauseSek: e.rest }));
+      const sys = 'Du baust eine Krafteinheit für ein Heimstudio (Kurzhanteln 4 bis 36 kg, Kabelzug, Bank). Wähle ausschließlich Übungen aus dem Katalog. Antworte NUR mit JSON: {"name": "kurzer Titel", "hinweis": "ein Satz", "uebungen": [{"id": "...", "saetze": 2 oder 3 oder 4}]}. ' +
+        'Rechne pro Satz 45 Sekunden plus die Pause der Übung, dazu 5 Minuten Aufwärmen, und bleibe im Zeitbudget. Beginne mit der wichtigsten Grundübung. Berücksichtige Beschwerden und Wünsche aus dem Text. 4 bis 7 Übungen.' + STYLE_RULE;
+      const out = parseJSONReply(await askClaude(sys, JSON.stringify({ wunsch: text || 'normale Einheit', minuten: minutes, naechsterTag: cycleState().next, saetzeProMuskel7Tage: weeklySets(7), katalog: cat }), 800));
+      const items = fitMinutes((out.uebungen || []).filter(u => u && S.exercises[u.id]).map(u => ({ id: u.id, sets: clamp(num(u.saetze) || 3, 1, 5) })), minutes);
+      if (items.length >= 2) res = { name: String(out.name || 'Einheit nach Maß').slice(0, 40), hinweis: String(out.hinweis || ''), items };
+    } catch (e) { if (e.message === 'NOKEY') return errSheet(e); }
+  }
+  if (!res) res = fallbackBuild(text, minutes);
+  if (!res.items.length) return toast('Dafür fand ich keine passenden Übungen');
+  startCustom(res);
+}
+function startCustom(res) {
+  if (S.draft) { closeSheet(); openSession(); return; }
+  const ex = res.items.map(x => buildEx(x.id, undefined, x.sets, {}));
+  if (ex[0]) { const d = S.exercises[ex[0].id]; ex[0].warm = warmups(d, num(ex[0].sets[0] && ex[0].sets[0].w)); }
+  S.draft = { id: uid(), day: 'x', label: res.name, start: Date.now(), ex, quick: false, deload: deloadInfo().active };
+  FX.cur = 0; save(); closeSheet(); openSession(); buzz(20);
+  if (res.hinweis) toast(res.hinweis);
+}
+
+/* ===================== Voice logging and quick set tools ===================== */
+const DE_NUM = { null: 0, ein: 1, eins: 1, eine: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, zwoelf: 12, dreizehn: 13, vierzehn: 14, fünfzehn: 15, fuenfzehn: 15, sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20, dreißig: 30, dreissig: 30, vierzig: 40, fünfzig: 50, fuenfzig: 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90, hundert: 100 };
+function deWord(w) {
+  if (w in DE_NUM) return DE_NUM[w];
+  const m = w.match(/^(.+?)und(.+)$/); if (m && m[1] in DE_NUM && m[2] in DE_NUM && DE_NUM[m[1]] < 10 && DE_NUM[m[2]] >= 20) return DE_NUM[m[1]] + DE_NUM[m[2]];
+  return null;
+}
+function parseVoice(text) {
+  let t = String(text || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*kommaf(?:ü|ue)nf/g, '$1.5');
+  t = t.replace(/[a-zäöüß]+/g, w => { const n = deWord(w); return n === null ? w : String(n); });
+  t = t.replace(/(\d+)\s*(?:und\s*)?(?:einen\s*)?halb(?:e|en)?\b/g, (m, a) => String(+a + .5)).replace(/\s+/g, ' ');
+  if (/\b(gleich|wie\s*(zuletzt|gerade|eben)|nochmal|wieder\s*so)\b/.test(t)) return { same: true };
+  const N = '(\\d+(?:\\.\\d+)?)', REP = '(?:mal|x|wiederholung(?:en)?|wdh|reps?)', KG = '(?:kilo(?:gramm)?|kg)';
+  let m = t.match(new RegExp(N + '\\s*' + REP + '\\D{0,12}?' + N + '\\s*' + KG + '?'));
+  if (m) return { r: +m[1], w: +m[2] };
+  m = t.match(new RegExp(N + '\\s*' + KG + '\\D{0,14}?' + N + '\\s*' + REP + '?'));
+  if (m) return { w: +m[1], r: +m[2] };
+  m = t.match(new RegExp(N + '\\s*' + REP));
+  if (m) return { r: +m[1] };
+  m = t.match(new RegExp(N + '\\s*' + KG));
+  if (m) return { w: +m[1] };
+  return null;
+}
+const Voice = {
+  rec: null, on: false,
+  ok() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); },
+  start() {
+    if (!S.draft) return;
+    if (!this.ok()) return toast('Spracheingabe gibt es hier nicht. Nutze die Tastatur-Diktierfunktion.');
+    if (this.on && this.rec) { try { this.rec.stop(); } catch (e) { } return; }
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition, r = new R();
+    r.lang = 'de-DE'; r.interimResults = false; r.maxAlternatives = 1; this.rec = r; this.on = true; renderDock();
+    r.onresult = ev => { const tx = ev.results[0][0].transcript, p = parseVoice(tx); if (!p) toast('Nicht verstanden: ' + tx); else applyVoice(p); };
+    r.onerror = () => toast('Mikrofon nicht verfügbar'); r.onend = () => { Voice.on = false; renderDock(); };
+    try { r.start(); } catch (e) { this.on = false; }
+  },
+};
+function currentSet() { const c = FX.cur, n = nextOpen(c); if (!n || n.warm) return null; return n; }
+function applyVoice(p) {
+  const n = currentSet(); if (!n) return toast('Gerade kein offener Satz');
+  const e = S.draft.ex[n.i], ex = S.exercises[e.id];
+  if (p.same) return sameSet();
+  if (isTime(ex)) { if (p.r) setVal(n.i, n.j, 'r', p.r, false, false); }
+  else {
+    if (p.w != null) setVal(n.i, n.j, 'w', p.w, true, false);
+    if (p.r != null) setVal(n.i, n.j, 'r', p.r, false, false);
+  }
+  if (p.r != null) toggleDone(n.i, n.j, false); else { refreshCard(cardOf(n.i)); toast('Gewicht gesetzt'); }
+}
+function sameSet() {
+  const n = currentSet(); if (!n) return;
+  const e = S.draft.ex[n.i], prev = e.sets.slice(0, n.j).filter(s => s.done).pop(); if (!prev) return toast('Noch kein Satz davor');
+  setVal(n.i, n.j, 'w', prev.w, false, false); setVal(n.i, n.j, 'r', prev.r, false, false); toggleDone(n.i, n.j, false);
+}
+function bumpW(dir) {
+  const n = currentSet(); if (!n) return;
+  const e = S.draft.ex[n.i], ex = S.exercises[e.id]; if (isTime(ex)) return;
+  const w = nextW(ex, num(e.sets[n.j].w) || 0, dir); setVal(n.i, n.j, 'w', w, true, false); refreshCard(cardOf(n.i));
+}
+function quickBar() {
+  const n = S.draft && FX.cards && FX.cards.length && FX.cur < FX.cards.length ? currentSet() : null; if (!n || Timer.mode) return '';
+  const ex = S.exercises[S.draft.ex[n.i].id], prev = S.draft.ex[n.i].sets.slice(0, n.j).some(s => s.done);
+  return `<div class="qbar">${isTime(ex) ? '' : `<button data-act="bump" data-d="-1" aria-label="Gewicht runter">− kg</button><button data-act="bump" data-d="1" aria-label="Gewicht rauf">+ kg</button>`}
+    ${prev ? '<button data-act="sameSet">Wie zuletzt</button>' : ''}${Voice.ok() ? `<button data-act="voice" class="${Voice.on ? 'on' : ''}">${Voice.on ? 'Höre zu …' : 'Sprechen'}</button>` : ''}</div>`;
+}
+
+/* ===================== Form check and photo comparison (images to Claude) ===================== */
+function blobToB64(blob) { return new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.onerror = rej; f.readAsDataURL(blob); }); }
+async function videoFrames(file, n) {
+  const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = rej; });
+  const dur = v.duration && isFinite(v.duration) ? v.duration : 1, out = [];
+  const sc = Math.min(1, 640 / Math.max(v.videoWidth || 640, v.videoHeight || 640)), c = document.createElement('canvas');
+  c.width = Math.round((v.videoWidth || 640) * sc); c.height = Math.round((v.videoHeight || 640) * sc);
+  for (let i = 0; i < n; i++) {
+    v.currentTime = dur * (i + 1) / (n + 1); await new Promise(res => { v.onseeked = res; });
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    out.push(c.toDataURL('image/jpeg', .7).split(',')[1]);
+  }
+  URL.revokeObjectURL(url); return out;
+}
+function formSheet() {
+  const nxt = cycleState().next, ids = [...new Set([...dayEntries(nxt), ...dayEntries('a'), ...dayEntries('b'), ...dayEntries('c')].map(x => x.id))].filter(id => !isTime(S.exercises[id]));
+  sheet(`<p class="eyebrow">Formcheck</p><h2 style="margin-top:4px">Welche Übung?</h2><p class="mu sm" style="margin-top:6px">Du wählst danach ein kurzes Video (ein Satz, seitlich gefilmt). Murmel zieht daraus fünf Bilder und schickt nur diese an Claude.</p>
+    <div class="list" style="margin-top:12px;max-height:46vh;overflow:auto">${ids.map(id => `<button class="li" data-act="formPick" data-id="${id}"><span class="grow">${esc(S.exercises[id].name)}</span></button>`).join('')}</div>`);
+}
+function formPick(id) {
+  if (!getKey()) return sheet(NOKEY_HTML);
+  pickFile('video/*,image/*').then(async f => {
+    if (!f) return; busySheet('Die Bilder werden ausgewertet …');
+    try {
+      const ex = S.exercises[id], imgs = f.type.startsWith('image/') ? [await blobToB64(f)] : await videoFrames(f, 5);
+      const content = imgs.map(d => ({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d } }));
+      content.push({ type: 'text', text: 'Übung: ' + ex.name + ' (' + ex.equip + '). Die Bilder sind in zeitlicher Reihenfolge aus einem Satz. Bewerte die Technik.' });
+      const sys = 'Du bist ein Krafttrainer und gibst Formfeedback zu Bildern aus einem Heimtraining. Gliedere kurz in: Was gut aussieht (1 bis 2 Punkte), Was ich ändern würde (höchstens 3 Punkte, konkret und umsetzbar), Ein Cue für den nächsten Satz. Wenn die Bilder zu wenig zeigen, sag das ehrlich. Keine medizinischen Diagnosen.' + STYLE_RULE;
+      const txt = await askClaude(sys, content, 700);
+      sheet(`<p class="eyebrow">Formcheck</p><h2 style="margin-top:4px">${esc(ex.name)}</h2><div class="sm" style="margin-top:10px;white-space:pre-wrap">${esc(txt)}</div><button class="btn ghost wide" style="margin-top:14px" data-act="closeSheet">Schließen</button>`);
+    } catch (e) { errSheet(e); }
+  });
+}
+function photoAISheet() {
+  const ph = S.photos.slice().sort((a, b) => a.t - b.t); if (ph.length < 2) return toast('Du brauchst mindestens zwei Fotos');
+  sheet(`<p class="eyebrow">Fotovergleich</p><h2 style="margin-top:4px">Claude vergleichen lassen</h2>
+    <p class="sm" style="margin-top:8px">Dein erstes und dein neuestes Foto werden zur Auswertung an Anthropic gesendet. Sonst verlassen die Fotos dein Gerät nie.</p>
+    <button class="btn pri wide" style="margin-top:14px" data-act="photoAIGo">Senden und vergleichen</button><button class="btn ghost wide" style="margin-top:8px" data-act="closeSheet">Abbrechen</button>`);
+}
+async function photoAIGo() {
+  if (!getKey()) return sheet(NOKEY_HTML);
+  const ph = S.photos.slice().sort((a, b) => a.t - b.t), a = ph[0], b = ph[ph.length - 1]; busySheet('Die Fotos werden verglichen …');
+  try {
+    const [ba, bb] = await Promise.all([IDB.get(a.id, 'photos'), IDB.get(b.id, 'photos')]); if (!ba || !bb) throw new Error('Foto nicht gefunden');
+    const content = [{ type: 'text', text: 'Foto 1, ' + fmtDateLong(a.t) + ':' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await blobToB64(ba) } },
+      { type: 'text', text: 'Foto 2, ' + fmtDateLong(b.t) + ' (' + daysBetween(a.t, b.t) + ' Tage später):' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await blobToB64(bb) } },
+      { type: 'text', text: 'Gewicht laut App: ' + (analyze().startW ? fmt(analyze().startW, 1) : '?') + ' kg zu Beginn, ' + (analyze().avg7 ? fmt(analyze().avg7, 1) : '?') + ' kg jetzt.' }];
+    const sys = 'Du vergleichst zwei Fortschrittsfotos eines Trainierenden, sachlich und respektvoll. Beschreibe sichtbare Veränderungen (Haltung, Definition an Schultern, Armen, Rumpf), sag ehrlich, wo Licht oder Pose den Vergleich verfälschen, und gib einen Tipp für bessere Vergleichsfotos. Keine Wertung des Körpers, keine Diagnosen, höchstens 120 Wörter.' + STYLE_RULE;
+    const txt = await askClaude(sys, content, 500);
+    sheet(`<p class="eyebrow">Fotovergleich</p><div class="sm" style="margin-top:10px;white-space:pre-wrap">${esc(txt)}</div><button class="btn ghost wide" style="margin-top:14px" data-act="closeSheet">Schließen</button>`);
+  } catch (e) { errSheet(e); }
+}
+
+/* ===================== Trends ===================== */
+let TREND_EX = '';
+function trendHTML() {
+  const A = analyze();
+  const counts = Object.keys(S.exercises).map(id => [id, exHistory(id).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  if (!counts.length) return '<p class="empty">Trends erscheinen nach den ersten Einheiten.</p>';
+  if (!TREND_EX || !S.exercises[TREND_EX]) TREND_EX = counts[0][0];
+  const ex = S.exercises[TREND_EX], h = exHistory(TREND_EX);
+  const chips = counts.slice(0, 10).map(([id]) => `<button class="chip ${id === TREND_EX ? 'on' : ''}" data-act="trendEx" data-id="${id}">${esc(shortName(S.exercises[id].name))}</button>`).join('');
+  const first = h[0], lastE = h[h.length - 1], gain = first && lastE && first.e1 > 0 ? (lastE.e1 / first.e1 - 1) * 100 : 0;
+  const chart = isTime(ex) ? '' : lineChart([{ pts: h.map(e => [e.t, e.e1]), color: 'var(--da)', w: 2.4, dots: true }], { h: 170 });
+  // weekly volume, last 10 weeks
+  const wl = A.weekList.slice(-10), mx = Math.max(1, ...wl.map(w => w.vol || 0));
+  const bars = `<div class="tbars">${wl.map(w => `<div class="tb"><i style="height:${Math.round((w.vol || 0) / mx * 100)}%"></i><small>${fromKey(w.k) ? new Date(fromKey(w.k)).getDate() + '.' + (new Date(fromKey(w.k)).getMonth() + 1) : ''}</small></div>`).join('')}</div>`;
+  // sets per muscle, last 6 weeks
+  const wk = [], now = weekStart(Date.now()); for (let i = 5; i >= 0; i--) wk.push(now - i * 7 * DAYMS);
+  const grid = {}; MUSCLES.forEach(m => grid[m] = wk.map(() => 0));
+  for (const s of finished()) { const wi = wk.findIndex((w, i) => s.start >= w && (i === wk.length - 1 || s.start < wk[i + 1])); if (wi < 0) continue; for (const e of s.ex) { const d = S.exercises[e.id]; if (d && grid[d.muscle]) grid[d.muscle][wi] += doneSets(e).length; } }
+  const heat = `<div class="list">${MUSCLES.map(m => { const [lo, hi] = SET_TARGET[m]; return `<div class="li" style="gap:4px"><span class="grow t" style="font-size:13px">${m}</span>${grid[m].map(v => `<span class="tcell" style="background:${!lo ? 'var(--s2)' : v === 0 ? 'var(--s2)' : v < lo ? 'rgba(255,199,104,.28)' : v > hi ? 'rgba(255,120,90,.3)' : 'rgba(120,220,160,.3)'}">${v}</span>`).join('')}</div>`; }).join('')}</div>`;
+  const prs = A.sess.filter(x => x.prList && x.prList.length).slice(-8).reverse().map(x => `<div class="li"><span class="grow t">${x.prList.map(id => esc(shortName((S.exercises[id] || {}).name || ''))).join(', ')}</span><span class="mu sm">${fmtDate(x.s.start, true)}</span></div>`).join('');
+  return `<div class="sec"><div class="row" style="gap:6px;flex-wrap:wrap">${chips}</div></div>
+    <div class="sec panel"><div class="row between"><h3>${esc(ex.name)}</h3><span class="sm" style="font-weight:700;color:${gain >= 0 ? 'var(--da)' : 'var(--amber)'}">${isTime(ex) ? '' : (gain >= 0 ? '+' : '') + fmt(gain, 0) + ' %'}</span></div>
+      ${isTime(ex) ? '<p class="mu sm">Zeitübung, geschätzte Maximalkraft entfällt.</p>' : `<p class="mu xs" style="margin-bottom:6px">Geschätztes Maximum für eine Wiederholung (e1RM)</p>${chart}`}</div>
+    <div class="sec panel"><h3>Volumen pro Woche</h3><p class="mu xs">Gewicht mal Wiederholungen, letzte 10 Wochen</p>${bars}</div>
+    <div class="sec"><h3 style="margin-bottom:8px">Sätze pro Muskel, 6 Wochen</h3>${heat}<p class="mu xs" style="margin-top:6px">Grün im Zielbereich, gelb darunter, rot darüber.</p></div>
+    ${prs ? `<div class="sec"><h3 style="margin-bottom:8px">Letzte Rekorde</h3><div class="list">${prs}</div></div>` : ''}`;
+}
+
+/* ===================== Recovery by link, badge, plan reset ===================== */
+// A Shortcut can open Murmel.html#rec=82&hrv=61&sleep=88 and the day's recovery lands in the app.
+function importHash() {
+  const h = String(location.hash || ''); if (!/rec=/.test(h)) return false;
+  const q = new URLSearchParams(h.replace(/^#/, '')), sc = num(q.get('rec')), hv = num(q.get('hrv')), sl = num(q.get('sleep'));
+  if (!(sc >= 0 && sc <= 100)) return false;
+  const t = Date.now(); S.recovery = S.recovery.filter(r => dayKey(r.t) !== dayKey(t));
+  S.recovery.push({ t, score: Math.round(sc), ...(hv > 0 ? { hrv: Math.round(hv) } : {}), ...(sl > 0 ? { sleep: Math.round(sl) } : {}) });
+  save(); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+  return true;
+}
+function updateBadge() {
+  try {
+    if (!navigator.setAppBadge) return;
+    const A = analyze(), today = dayKey(Date.now()), trainedToday = A.list.some(s => dayKey(s.start) === today), wk = A.weeks[A.nowWk] || { lifts: 0 };
+    if (!trainedToday && wk.lifts < A.target) navigator.setAppBadge(1); else navigator.clearAppBadge();
+  } catch (e) { }
+}
+function upgradeSettings() {
+  const url = location.origin + location.pathname + '#rec=SCORE&hrv=HRV&sleep=SCHLAF';
+  return `<div class="sec"><h2>Coach und Werkzeuge</h2><div class="panel">
+    <p class="mu sm">Plan und Coach nutzen deinen API-Schlüssel (siehe Murmel-Tagebuch). Fotos und Videos gehen nur beim Tippen auf den jeweiligen Knopf an Claude.</p>
+    <div class="grid2" style="margin-top:12px"><button class="btn ghost" data-act="builder">Einheit bauen</button><button class="btn ghost" data-act="formCheck">Formcheck</button></div>
+    <button class="btn ghost wide" style="margin-top:10px" data-act="askPlanReset">Trainingsplan neu aufbauen</button>
+    <p class="eyebrow" style="margin-top:18px">Erholung per Kurzbefehl</p>
+    <p class="mu xs" style="margin-top:6px">Ein iOS-Kurzbefehl kann diesen Link mit deinen Ultrahuman-Werten öffnen. Dann trägt Murmel die Erholung für heute selbst ein.</p>
+    <input class="f" readonly value="${esc(url)}" style="margin-top:8px;font-size:12px" onclick="this.select()"></div></div>`;
+}
+function askPlanReset() { confirmSheet('Alle Trainingstage und Übungs-Standardwerte auf den neuen Plan zurücksetzen? Verlauf und Rekorde bleiben.', 'Neu aufbauen', 'planReset', {}, false); }
+function planReset() {
+  const ex = defaultExercises();
+  for (const k of Object.keys(ex)) { if (!S.exercises[k]) S.exercises[k] = ex[k]; else for (const f of ['min', 'max', 'sets']) S.exercises[k][f] = ex[k][f]; }
+  S.days = defaultDays(); S.planV = PLAN_VERSION; save(); closeSheet(); render(); toast('Neuer Plan ist aktiv');
+}
+Object.assign(ACT, {
+  coachAI: () => coachAI(), coachApply: () => coachApply(),
+  builder: () => builderSheet(), bMin: el => { BUILD_MIN = +el.dataset.m; const t = ($('#bText') || {}).value; builderSheet(); const n = $('#bText'); if (n && t) n.value = t; }, buildGo: () => buildGo(),
+  bump: el => bumpW(+el.dataset.d), sameSet: () => sameSet(), voice: () => Voice.start(),
+  formCheck: () => formSheet(), formPick: el => formPick(el.dataset.id),
+  photoAI: () => photoAISheet(), photoAIGo: () => photoAIGo(),
+  trendEx: el => { TREND_EX = el.dataset.id; render(); },
+  askPlanReset: () => askPlanReset(), planReset: () => planReset(),
+  closeSheetSettings: () => { closeSheet(); settingsView(); },
+});
+
 /* ===================== Init ===================== */
 function bind() {
   document.addEventListener('click', ev => {
@@ -2294,7 +2672,8 @@ function bind() {
 }
 async function init() {
   await loadState();
-  bind(); render(); Backup.daily();
+  if (importHash()) setTimeout(() => toast('Erholung eingetragen'), 400);
+  bind(); render(); Backup.daily(); updateBadge();
   if (S.draft && !S.draft.editOf && Date.now() - S.draft.start < 4 * 3600000) openSession();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => { });
   window.__murmel = { get S() { return S; }, set S(v) { S = v; }, analyze, suggest, cycleState, render, ACT, importCSVText, rankFor, Timer, invalidate: () => { _Astamp = -1; }, rampInfo, deloadInfo, nextW, snapW, recapData, Story, Guide, FX };
