@@ -254,6 +254,14 @@ body.insess{overflow:hidden}
 .tb i{display:block;width:100%;border-radius:6px 6px 2px 2px;background:var(--da);min-height:3px}
 .tb small{font-size:9.5px;color:var(--mu2)}
 .tcell{min-width:26px;text-align:center;border-radius:8px;padding:4px 0;font-size:12px;font-weight:700}
+.figbox{margin-top:12px;background:var(--deep);border-radius:18px;padding:8px 8px 10px}
+.figbox svg{width:100%;height:auto;display:block}
+.figbox.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}.figbox.two .figcap{grid-column:1/3}
+.figcap{margin-top:4px;text-align:center;font-size:13px;color:var(--mu)}.figcap b{color:var(--tx)}
+.fg-gr{stroke:var(--s3);stroke-width:1.5}.fg-pad{stroke:var(--s3);stroke-linecap:round}.fg-pul{fill:var(--deep);stroke:var(--amber);stroke-width:1.5}.fg-cb{stroke:var(--amber);stroke-width:1}
+.fg-lf{fill:none;stroke:var(--mu2);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}.fg-ln,.fg-ll{fill:none;stroke:var(--tx);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round}
+.fg-tor{fill:var(--tx);stroke:var(--tx);stroke-width:6;stroke-linecap:round}.fg-hd{fill:var(--deep);stroke:var(--tx);stroke-width:2.6}
+.fg-db{fill:var(--amber);stroke:var(--deep);stroke-width:1}.fg-bar{fill:var(--amber)}.fg-cuff{fill:none;stroke:var(--amber);stroke-width:2}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:380px){.restdock .ring{display:none}.restdock button{padding:8px 9px}}
 
@@ -273,8 +281,8 @@ body.insess{overflow:hidden}
 <script>
 'use strict';
 /* ===================== Utilities ===================== */
-const VERSION = '7.0';
-const PLAN_VERSION = 3;
+const VERSION = '7.1';
+const PLAN_VERSION = 4;
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -367,25 +375,26 @@ const DEFAULT_EX = [
   ['ccurl', 'Kabel Curl gerade Stange', 'Bizeps', 3, 10, 12, 2.5, 60, 'Kabel'],
   ['icc', 'Schrägbank Kabel Curl', 'Bizeps', 3, 10, 12, 2.5, 60, 'Kabel'],
 ];
-// Full body plan: rolling A, B, C. D is an optional upper body bonus that never shifts the cycle.
+// Classic PPL: rolling Push, Pull, Legs. D is an optional upper body bonus that never shifts the cycle.
+// Old full body days a, b, c stay in DAYMETA as legacy so history keeps its names.
 const PLAN = {
-  a: [['gob', 3], ['ccp', 3], ['lpdc', 3], ['clc', 2, 's1'], ['clat', 2, 's1'], ['tpd', 3, 's2'], ['calf', 3, 's2']],
-  b: [['crdl', 3], ['sdp', 3], ['row', 3], ['cfly', 2, 's1'], ['fp', 2, 's1'], ['ccurl', 3, 's2'], ['ccr', 2, 's2']],
-  c: [['bss', 3], ['icfly', 3], ['srow', 3], ['hth', 3, 's1'], ['calf', 3, 's1'], ['ote', 2, 's2'], ['icc', 2, 's2']],
+  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['clat', 3, 's1'], ['tpd', 3, 's2'], ['ote', 2, 's2']],
+  pull: [['lpd', 3], ['row', 3], ['dbr', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ham', 2, 's2']],
+  legs: [['gob', 3], ['rdl', 3], ['bss', 2], ['clc', 3, 's1'], ['calf', 3, 's1'], ['ccr', 2]],
   d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
 };
 const defaultDays = () => Object.fromEntries(Object.entries(PLAN).map(([k, v]) => [k, v.map(([id, sets, ss]) => ss ? { id, sets, ss } : { id, sets })]));
 const DB_DEFAULT = [4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36];
-const MAIN_DAYS = ['a', 'b', 'c'];
+const MAIN_DAYS = ['push', 'pull', 'legs'];
 const DAYMETA = {
-  a: { name: 'Tag A', focus: 'Kniebeuge, Kabelpresse, Latzug', col: 'da' },
-  b: { name: 'Tag B', focus: 'Kabel-Kreuzheben, Schulter, Rudern', col: 'db' },
-  c: { name: 'Tag C', focus: 'Einbein, Kabel-Fly, Hip Thrust', col: 'dc' },
+  push: { name: 'Push', focus: 'Brust, Schultern, Trizeps', col: 'dc' },
+  pull: { name: 'Pull', focus: 'Rücken, hintere Schulter, Bizeps', col: 'db' },
+  legs: { name: 'Legs', focus: 'Beine, Waden, Rumpf', col: 'da' },
   d: { name: 'Bonus D', focus: 'Schultern, Rücken, Arme und Rumpf, leicht', col: 'dd', bonus: true },
   x: { name: 'Nach Maß', focus: 'Von Claude gebaut', col: 'dd', bonus: true, custom: true },
-  // legacy keys from the PPL version, only for showing old history
-  push: { name: 'Push', col: 'dc', legacy: true }, pull: { name: 'Pull', col: 'db', legacy: true },
-  legs: { name: 'Legs', col: 'da', legacy: true }, pushb: { name: 'Push+', col: 'dc', legacy: true }, pullb: { name: 'Pull+', col: 'db', legacy: true },
+  // legacy keys, only for showing old history
+  a: { name: 'Tag A', col: 'da', legacy: true }, b: { name: 'Tag B', col: 'db', legacy: true }, c: { name: 'Tag C', col: 'dc', legacy: true },
+  pushb: { name: 'Push+', col: 'dc', legacy: true }, pullb: { name: 'Pull+', col: 'db', legacy: true },
 };
 const PLAN_DAYS = Object.keys(DAYMETA).filter(k => !DAYMETA[k].legacy && !DAYMETA[k].custom);
 const dayEntries = d => (S.days[d] || []).filter(x => x && S.exercises[x.id]);
@@ -401,7 +410,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 5, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 6, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     ramp: { start: now },
     settings: {
       name: 'Mauricio', goalW: 85, weeklyTarget: 3, cardioTarget: 2,
@@ -454,6 +463,13 @@ const MIGRATIONS = [
     s.exercises = s.exercises || {};
     for (const k of Object.keys(ex)) if (!s.exercises[k]) s.exercises[k] = ex[k];
     s.days = defaultDays(); s.planV = 3; s.schema = 5;
+  },
+  // 5 -> 6: classic Push/Pull/Legs plan, cable lever setting (ratio). History stays untouched.
+  s => {
+    const ex = defaultExercises();
+    s.exercises = s.exercises || {};
+    for (const k of Object.keys(ex)) if (!s.exercises[k]) s.exercises[k] = ex[k];
+    s.days = defaultDays(); s.planV = 4; s.schema = 6;
   },
 ];
 function migrate(s) {
@@ -531,7 +547,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 
 /* ===================== Cycle engine ===================== */
 function finished() { return S.sessions.filter(s => s.end).sort((a, b) => a.start - b.start); }
-// Rolling A, B, C. A day done out of order jumps the pointer past it; D and legacy days never move it.
+// Rolling Push, Pull, Legs. A day done out of order jumps the pointer past it; D and legacy days never move it.
 function cycleState(list) {
   const seq = MAIN_DAYS;
   let pos = 0, cycles = 0;
@@ -572,7 +588,7 @@ function exHistory(exId, before, forSuggest) {
     const ds = doneSets(e); if (!ds.length) continue;
     const topW = Math.max(...ds.map(x => num(x.w) || 0));
     out.push({
-      t: s.start, sid: s.id, effort: e.effort || 0, sets: ds.map(x => ({ w: num(x.w) || 0, r: num(x.r) || 0 })), topW,
+      t: s.start, sid: s.id, effort: e.effort || 0, ratio: e.ratio || '', sets: ds.map(x => ({ w: num(x.w) || 0, r: num(x.r) || 0 })), topW,
       e1: Math.max(...ds.map(x => e1rm(num(x.w) || 0, num(x.r) || 0, ex))),
       vol: sum(ds.map(x => (num(x.w) || 0) * (num(x.r) || 0))),
     });
@@ -949,7 +965,7 @@ const proteinToday = () => S.protein[dayKey(Date.now())] || 0;
 /* ===================== Exercise guides, written for the home gym ===================== */
 // Equipment: ATX CPS-600 corner cable station (high and low pulley, 100 kg pin stack), Atletica QUAD dumbbells 4-36 kg,
 // JOROTO MD80 bench (flat, incline, decline with leg holder), wrist cuffs and ankle strap. No single D-handles.
-const ONE_DB = new Set(['gob']);
+const ONE_DB = new Set(['gob', 'hth']);
 const HOWTO = {
   fbp: { setup: 'Bank flach. Zwei QUAD-Hanteln.', steps: [
     'Mit den Hanteln auf den Oberschenkeln hinsetzen, zurücklegen und die Hanteln mit den Knien nach oben kippen.',
@@ -1068,12 +1084,107 @@ const HOWTO = {
     'Körper als gerade Linie von Kopf bis Ferse, Bauch und Gesäß fest anspannen.',
     'Blick zum Boden und ruhig weiteratmen.'],
     tip: 'Nicht durchhängen und den Po nicht hochschieben. Sobald die Form bricht, ist der Satz vorbei.' },
+  hth: { setup: 'Flachbank als Auflage, eine Hantel quer über der Hüfte, Handtuch als Polster.', steps: [
+    'Mit dem oberen Rücken (unter den Schulterblättern) an die Bankkante setzen, Füße hüftbreit am Boden, Knie etwa 90 Grad.',
+    'Die Hantel längs auf die Hüfte legen und mit beiden Händen festhalten, Handtuch drunter.',
+    'Hüfte nach oben drücken, bis Oberkörper und Oberschenkel eine Linie bilden. Oben das Gesäß eine Sekunde fest anspannen.',
+    'Langsam wieder absenken, ohne ganz abzulegen.'],
+    tip: 'Kinn leicht zur Brust, Blick nach vorn. Kein Hohlkreuz, die Rippen bleiben unten. Das Gewicht ist die ganze Hantel.' },
+  ccp: { setup: 'Kabelturm, Rolle auf Brusthöhe, eine Handgelenksmanschette. Rücken zum Turm.', steps: [
+    'Manschette ans Handgelenk, einen großen Schritt vom Turm weg, Schrittstellung, Oberkörper leicht nach vorn.',
+    'Die Hand startet neben der Brust, der Ellbogen zeigt nach hinten außen.',
+    'Nach vorn drücken, bis der Arm fast gestreckt ist, die Hand zeigt dabei leicht zur Körpermitte.',
+    'Kontrolliert zurück, bis du die Brust gedehnt spürst. Erst alle Wiederholungen, dann Seite wechseln.'],
+    tip: 'Oberkörper dreht nicht mit, die Schulter bleibt unten. Das Gewicht gilt pro Seite am Stack.' },
+  ccr: { setup: 'Obere Rolle mit Seil, Matte oder Handtuch für die Knie.', steps: [
+    'Seil an der oberen Rolle, auf die Matte knien, Gesicht zum Turm, etwa eine Armlänge entfernt.',
+    'Seilenden rechts und links neben dem Kopf halten, die Hände bleiben dort.',
+    'Mit dem Bauch den Rücken einrollen, die Ellbogen gehen Richtung Knie. Die Hüfte bleibt an Ort und Stelle.',
+    'Unten kurz anspannen, langsam wieder aufrichten.'],
+    tip: 'Nicht mit den Armen ziehen und nicht aus der Hüfte beugen, sonst arbeitet der Bauch nicht.' },
+  pal: { setup: 'Kabelturm, Rolle auf Brusthöhe, Seil, seitlich zum Turm stehen.', steps: [
+    'Seil mit beiden Händen vor der Brust halten, seitlich zum Turm, Füße schulterbreit, Knie leicht gebeugt.',
+    'Arme gerade nach vorn drücken, das Kabel will dich zum Turm drehen. Du lässt es nicht.',
+    'Am Ende zwei Sekunden halten, langsam zurück zur Brust. Alle Wiederholungen, dann Seite wechseln.'],
+    tip: 'Hüfte und Schultern bleiben zur Wand gerichtet. Wenn du dich drehst, ist das Gewicht zu schwer.' },
+  stp: { setup: 'Flachbank, zwei Hanteln seitlich.', steps: [
+    'Vor die Bank stellen, einen Fuß ganz auf die Bank, das Knie über dem Fuß.',
+    'Über die Ferse des Fußes auf der Bank hochdrücken, oben das Bein ganz strecken.',
+    'Das andere Bein nicht abstoßen, kontrolliert wieder absenken. Alle Wiederholungen auf einer Seite, dann wechseln.'],
+    tip: 'Bank gegen Wegrutschen sichern, am besten an die Wand schieben. Ist es zu leicht, Gewicht erhöhen, nicht schneller werden.' },
+  clat: { setup: 'Untere Rolle, eine Handgelenksmanschette, Hebel seitlich (2:1). Seitlich zum Turm.', steps: [
+    'Manschette an das Handgelenk der Hand, die vom Turm weg zeigt. Das Kabel läuft vor dem Körper vorbei.',
+    'Arm leicht gebeugt, leicht seitlich zum Turm lehnen.',
+    'Mit dem Ellbogen voran seitlich bis Schulterhöhe heben.',
+    'Langsam ablassen, unten nicht ablegen, die Spannung bleibt. Alle Wiederholungen, dann Seite wechseln.'],
+    tip: 'Mit 2:1 ist die Last am Griff nur halb so groß wie die Zahl am Stack. Wirkt wenig, ist aber richtig.' },
+  crdl: { setup: 'Untere Rolle, gerade Stange. Gesicht zum Turm.', steps: [
+    'Stange greifen, einen Schritt vom Turm zurück, aufrecht stehen, Stange vor den Oberschenkeln.',
+    'Knie leicht gebeugt, Hüfte nach hinten schieben, die Stange gleitet an den Beinen nach unten.',
+    'Beinrückseite stark dehnen lassen, der Rücken bleibt gerade.',
+    'Mit dem Gesäß nach vorn wieder aufrichten.'],
+    tip: 'Das Kabel zieht dich nach vorn, dagegen halten. Die Bewegung kommt aus der Hüfte, nicht aus dem Rücken.' },
+  cfly: { setup: 'Obere Rolle, eine Handgelenksmanschette. Seitlich zum Turm.', steps: [
+    'Manschette ans äußere Handgelenk, ein Schritt vom Turm weg, Schrittstellung, Oberkörper leicht nach vorn.',
+    'Arm seitlich oben, Ellbogen leicht gebeugt, Brust offen.',
+    'In einem Bogen schräg nach unten vor die Körpermitte ziehen, als würdest du etwas zusammenpressen.',
+    'Unten kurz halten, langsam zurück bis zur Dehnung. Alle Wiederholungen, dann Seite wechseln.'],
+    tip: 'Der Ellbogenwinkel bleibt gleich. Wenn du den Arm beugst und streckst, ist es ein Drücken.' },
+  icfly: { setup: 'Schrägbank auf etwa 30 Grad vor dem Turm, untere Rolle, eine Handgelenksmanschette.', steps: [
+    'Bank so stellen, dass du seitlich zum Turm liegst und die untere Rolle auf Höhe deiner Schulter ist.',
+    'Manschette ans Handgelenk der Hand zum Turm, Arm weit zur Seite geöffnet, Ellbogen leicht gebeugt.',
+    'In einem Bogen schräg nach oben über die obere Brust ziehen.',
+    'Langsam zurück bis zur Dehnung. Alle Wiederholungen, dann Bank umdrehen und Seite wechseln.'],
+    tip: 'Schulterblätter fest an die Lehne, sonst dreht die Schulter nach vorn.' },
+  srow: { setup: 'Untere Rolle, eine Handgelenksmanschette, Hebel seitlich (2:1). Flachbank zum Sitzen.', steps: [
+    'Bank längs vor den Turm stellen, seitlich draufsetzen, Füße fest am Boden, Oberkörper aufrecht.',
+    'Manschette an das Handgelenk der Hand zum Turm, Arm nach vorn gestreckt.',
+    'Den Ellbogen nah am Körper zur Hüfte ziehen, am Ende das Schulterblatt zur Wirbelsäule ziehen.',
+    'Langsam nach vorn, die Schulter dehnt sich mit. Alle Wiederholungen, dann Seite wechseln.'],
+    tip: 'Mit 2:1 ist die Last am Griff nur halb so groß wie die Zahl am Stack. Der Oberkörper dreht nicht mit.' },
+  ccurl: { setup: 'Untere Rolle, gerade Stange. Gesicht zum Turm.', steps: [
+    'Stange im Untergriff, schulterbreit, einen Schritt vom Turm zurück, Ellbogen am Körper.',
+    'Hochcurlen, bis die Unterarme fast senkrecht stehen.',
+    'Oben eine Sekunde anspannen, dann zwei bis drei Sekunden langsam absenken.'],
+    tip: 'Die Ellbogen bleiben seitlich fix. Beim Absenken zieht das Kabel, nicht nachgeben.' },
+  icc: { setup: 'Schrägbank auf 45 bis 60 Grad, Rücken zum Turm, untere Rolle hinter dir, gerade Stange.', steps: [
+    'Bank so stellen, dass die untere Rolle hinter der Lehne ist, hinsetzen und zurücklehnen.',
+    'Stange im Untergriff, Arme hängen gestreckt nach hinten unten, leicht hinter dem Körper.',
+    'Hochcurlen, ohne die Ellbogen nach vorn zu bringen.',
+    'Unten ganz strecken, die Dehnung im Bizeps spüren.'],
+    tip: 'Weniger Gewicht als beim Stehend-Curl. Die gestreckte Position macht es schwer.' },
 };
-function howFor(id) { const ex = S.exercises[id]; return { ...(HOWTO[id] || {}), custom: ex && ex.how ? ex.how : '' }; }
+// What to grab or set up, one line per exercise.
+const HOWUSE = {
+  fbp: 'Flachbank, zwei Hanteln', ibp: 'Schrägbank (30 Grad), zwei Hanteln', sdp: 'Bank fast senkrecht, zwei Hanteln', lat: 'Zwei leichte Hanteln',
+  dfly: 'Bank auf Decline mit Fußpolster, zwei Hanteln', ifly: 'Schrägbank (30 Grad), zwei Hanteln',
+  tpd: 'Obere Rolle, Seil oder gerade Stange', ote: 'Obere Rolle, Seil', lpd: 'Latzugsitz, lange Stange', lpdc: 'Latzugsitz, gerade Stange oder V-Griff im Untergriff',
+  row: 'Untere Rolle, Flachbank als Sitz, V-Griff oder Stange', dbr: 'Flachbank, eine Hantel', sap: 'Obere Rolle, zwei Handgelenksmanschetten',
+  fp: 'Obere Rolle, Seil oder zwei Handgelenksmanschetten', rfly: 'Schrägbank (30 bis 45 Grad), zwei leichte Hanteln', ham: 'Zwei Hanteln',
+  icurl: 'Schrägbank (45 bis 60 Grad), zwei Hanteln', bss: 'Flachbank, zwei Hanteln', gob: 'Eine Hantel', rdl: 'Zwei Hanteln',
+  clc: 'Untere Rolle, Knöchelmanschette', calf: 'Zwei Hanteln, Stufe oder Brett', plk: 'Matte',
+  hth: 'Flachbank, eine Hantel, Handtuch', ccp: 'Rolle auf Brusthöhe, Handgelenksmanschette', ccr: 'Obere Rolle, Seil, Matte', pal: 'Rolle auf Brusthöhe, Seil',
+  stp: 'Flachbank, zwei Hanteln', clat: 'Untere Rolle, Handgelenksmanschette', crdl: 'Untere Rolle, gerade Stange', cfly: 'Obere Rolle, Handgelenksmanschette',
+  icfly: 'Schrägbank (30 Grad), untere Rolle, Handgelenksmanschette', srow: 'Untere Rolle, Handgelenksmanschette, Flachbank', ccurl: 'Untere Rolle, gerade Stange',
+  icc: 'Schrägbank (45 bis 60 Grad), untere Rolle, gerade Stange',
+};
+// Cable lever on the tower: side levers give 2:1 (handle load is half the stack), middle levers give 1:1 (full load, harder).
+const RATIO = { '21': { short: '2:1', label: 'Seitlich 2:1', sub: 'leichter', f: .5 }, '11': { short: '1:1', label: 'Mitte 1:1', sub: 'schwerer', f: 1 } };
+// Recommended lever per cable exercise. Every session starts on it. RATIO_ONLY exercises only work with the side levers.
+const RATIO_REC = { cfly: '21', icfly: '21', clat: '21', fp: '21', sap: '21', srow: '21', ote: '21', ccurl: '21', icc: '21', pal: '21', clc: '21',
+  lpd: '11', lpdc: '11', row: '11', crdl: '11', ccp: '11', tpd: '11', ccr: '11' };
+const RATIO_ONLY = new Set(['cfly', 'icfly', 'clat']);
+function lastRatio(id, before) {
+  const xs = finished().filter(x => !before || x.start < before);
+  for (let k = xs.length - 1; k >= 0; k--) { const e = xs[k].ex.find(q => q.id === id); if (e && e.ratio && doneSets(e).length) return e.ratio; }
+  return '';
+}
+function howFor(id) { const ex = S.exercises[id]; return { ...(HOWTO[id] || {}), use: HOWUSE[id] || '', custom: ex && ex.how ? ex.how : '' }; }
 function howHTML(id) {
   const h = howFor(id);
-  if (!h.steps && !h.custom) return '<p class="mu sm">Für diese Übung gibt es noch keine Anleitung. Du kannst unter Bearbeiten eine eigene hinterlegen.</p>';
-  return `${h.setup ? `<div class="note" style="margin-top:4px"><b>Aufbau.</b> ${esc(h.setup)}</div>` : ''}
+  if (!h.steps && !h.custom && !h.use) return '<p class="mu sm">Für diese Übung gibt es noch keine Anleitung. Du kannst unter Bearbeiten eine eigene hinterlegen.</p>';
+  return `${h.use ? `<div class="note legs" style="margin-top:4px"><b>Du brauchst.</b> ${esc(h.use)}</div>` : ''}
+  ${h.setup ? `<div class="note" style="margin-top:8px"><b>Aufbau.</b> ${esc(h.setup)}</div>` : ''}
   ${h.steps ? `<ol style="margin:14px 0 0;padding-left:20px;line-height:1.5">${h.steps.map(s => `<li style="margin-bottom:8px">${esc(s)}</li>`).join('')}</ol>` : ''}
   ${h.tip ? `<div class="note amber" style="margin-top:8px"><b>Achte auf.</b> ${esc(h.tip)}</div>` : ''}
   ${h.custom ? `<div class="note pull" style="margin-top:8px;white-space:pre-wrap"><b>Deine Notiz.</b> ${esc(h.custom)}</div>` : ''}`;
@@ -1081,8 +1192,180 @@ function howHTML(id) {
 function howSheet(id) {
   const ex = S.exercises[id];
   sheet(`<p class="eyebrow">So geht's</p><h2 style="font-size:24px;margin-top:4px">${esc(ex.name)}</h2><p class="mu sm" style="margin-top:2px">${esc(ex.muscle)}, ${ex.min} bis ${ex.max}${isTime(ex) ? ' s' : ' Wdh.'}, ${ex.rest} s Pause</p>
+  ${figHTML(id)}
   <div style="margin-top:12px">${howHTML(id)}</div>
   <button class="btn ghost wide" style="margin-top:16px" data-act="editEx" data-id="${id}">Eigene Notiz ergänzen</button>`);
+  figPlay();
+}
+
+/* ===================== Exercise figures ===================== */
+/* Exercise figures: tiny two-pose stick figure engine. View s = side, f = front, fl = lying seen from the feet. */
+const FIG_C = { UA: 17, FA: 16, TH: 24, SH: 23, TR: 33, HR: 6.5, GY: 108 };
+function figIK(r, t, l1, l2, bend) {
+  const dx = t[0] - r[0], dy = t[1] - r[1], d = Math.hypot(dx, dy) || .01;
+  const dd = Math.min(l1 + l2 - .01, Math.max(Math.abs(l1 - l2) + .01, d)), ux = dx / d, uy = dy / d;
+  const a = (l1 * l1 - l2 * l2 + dd * dd) / (2 * dd), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  return { j: [r[0] + ux * a - uy * h * bend, r[1] + uy * a + ux * h * bend], e: [r[0] + ux * dd, r[1] + uy * dd] };
+}
+function figMix(a, b, k) {
+  if (Array.isArray(a)) return a.map((v, i) => figMix(v, b[i], k));
+  if (typeof a === 'number') return a + (b - a) * k;
+  if (a && typeof a === 'object') { const o = {}; for (const key of Object.keys(a)) o[key] = b && b[key] !== undefined ? figMix(a[key], b[key], k) : a[key]; return o; }
+  return k < .5 ? a : b;
+}
+const figR = n => Math.round(n * 10) / 10;
+function figSVG(d, k) {
+  const C = FIG_C, P = figMix(d.A, d.B, k), v = d.v, one = d.one;
+  const rad = P.t * Math.PI / 180, tv = [Math.sin(rad), -Math.cos(rad)];
+  const TL = C.TR * (P.tl || 1), sh = v === 'fl' ? [P.h[0], P.h[1]] : [P.h[0] + TL * tv[0], P.h[1] + TL * tv[1]];
+  const hc = [sh[0] + (P.tl ? 8 : 10.5) * tv[0], sh[1] + (P.tl ? 8 : 10.5) * tv[1]];
+  const out = [], limb = (r, tg, l1, l2, bend) => figIK(r, tg, l1, l2, bend);
+  const seg = (pts, cls) => `<polyline class="${cls}" points="${pts.map(p => figR(p[0]) + ',' + figR(p[1])).join(' ')}"/>`;
+  const arms = [], legs = [], holds = [];
+  const aDef = P.a, rest = [1, 31, 1];
+  if (v === 's') {
+    const rootN = sh, rootF = [sh[0] - 3, sh[1] - 1];
+    const aF = P.a2 || P.a;
+    const near = limb(rootN, [rootN[0] + aDef[0], rootN[1] + aDef[1]], C.UA, C.FA, aDef[2]);
+    const farTarget = one ? [rootF[0] + rest[0], rootF[1] + rest[1]] : [rootF[0] + aF[0], rootF[1] + aF[1]];
+    const far = limb(rootF, farTarget, C.UA, C.FA, one ? rest[2] : aF[2]);
+    arms.push({ r: rootF, ...far, far: 1 }, { r: rootN, ...near });
+    const L = P.l, L2 = P.l2 || [L[0] - 7, L[1], L[2], L[3], L[4]];
+    const n = limb(P.h, [L[0], L[1]], C.TH, C.SH, L[2]), f = limb([P.h[0] - 3, P.h[1]], [L2[0], L2[1]], C.TH, C.SH, L2[2]);
+    legs.push({ r: [P.h[0] - 3, P.h[1]], ...f, far: 1, ft: [L2[3], L2[4]] }, { r: P.h, ...n, ft: [L[3], L[4]] });
+  } else {
+    const lie = v === 'fl', cx = sh[0];
+    const rr = [cx + 10.5, sh[1] + (lie ? 0 : 1)], rl = [cx - 10.5, rr[1]];
+    const mk = (root, dx, dy, bend, sgn) => limb(root, [root[0] + sgn * dx, root[1] + dy], C.UA, C.FA, bend * sgn);
+    const A = P.a;
+    const wr = one === 'L' ? null : mk(rr, A[0], A[1], A[2], 1), wl = one === 'R' ? null : mk(rl, A[0], A[1], A[2], -1);
+    const rst = (root, sgn) => mk(root, 2, 31, 0, sgn);
+    arms.push({ r: rl, ...(wl || rst(rl, -1)), far: wl ? 0 : 1, side: 'l' }, { r: rr, ...(wr || rst(rr, 1)), far: wr ? 0 : 1, side: 'r' });
+    if (!lie) {
+      const L = P.l, hr = [P.h[0] + 5, P.h[1]], hl = [P.h[0] - 5, P.h[1]];
+      legs.push({ r: hl, ...limb(hl, [P.h[0] - L[0], L[1]], C.TH, C.SH, -.3), ft: [-4, 0] }, { r: hr, ...limb(hr, [P.h[0] + L[0], L[1]], C.TH, C.SH, .3), ft: [4, 0] });
+    }
+  }
+  // ground and props
+  out.push(`<line class="fg-gr" x1="8" y1="${C.GY + 1.5}" x2="192" y2="${C.GY + 1.5}"/>`);
+  for (const p of d.props || []) {
+    if (p[0] === 'ln') out.push(`<line class="fg-pad" style="stroke-width:${p[5] || 6}" x1="${p[1]}" y1="${p[2]}" x2="${p[3]}" y2="${p[4]}"/>`);
+    if (p[0] === 'post') out.push(`<line class="fg-pad" style="stroke-width:5" x1="${p[1]}" y1="6" x2="${p[1]}" y2="${C.GY}"/>`);
+  }
+  if (d.cable) out.push(`<circle class="fg-pul" cx="${d.cable[0]}" cy="${d.cable[1]}" r="3.6"/>`);
+  // far limbs, torso, near limbs, head
+  for (const a of arms.filter(x => x.far)) out.push(seg([a.r, a.j, a.e], 'fg-lf'));
+  for (const l of legs.filter(x => x.far)) out.push(seg([l.r, l.j, l.e, [l.e[0] + l.ft[0], l.e[1] + l.ft[1]]], 'fg-lf'));
+  if (v === 'fl') {
+    out.push(`<rect class="fg-tor" x="${figR(sh[0] - 14)}" y="${figR(sh[1] - 6)}" width="28" height="13" rx="6"/>`);
+    out.push(`<circle class="fg-hd" cx="${figR(sh[0])}" cy="${figR(sh[1] - 16)}" r="${C.HR}"/>`);
+  } else {
+    out.push(seg(v === 'f' ? [P.h, sh] : [P.h, sh], 'fg-tor'));
+    out.push(`<circle class="fg-hd" cx="${figR(hc[0])}" cy="${figR(hc[1])}" r="${C.HR}"/>`);
+  }
+  for (const a of arms.filter(x => !x.far)) out.push(seg([a.r, a.j, a.e], 'fg-ln'));
+  for (const l of legs.filter(x => !x.far)) out.push(seg([l.r, l.j, l.e, [l.e[0] + l.ft[0], l.e[1] + l.ft[1]]], 'fg-ll'));
+  // held item and cable on the working hand(s)
+  const hands = arms.filter(x => !x.far || (!one && v === 's')).map(x => ({ e: x.e, far: x.far }));
+  const work = v === 's' ? arms[1] : (arms.find(x => !x.far) || arms[1]);
+  if (d.cable) for (const a of (v === 's' ? [arms[1]] : arms.filter(x => !x.far))) out.push(`<line class="fg-cb" x1="${d.cable[0]}" y1="${d.cable[1]}" x2="${figR(a.e[0])}" y2="${figR(a.e[1])}"/>`);
+  if (d.cableLeg) { const l = legs[legs.length - 1]; out.push(`<line class="fg-cb" x1="${d.cableLeg[0]}" y1="${d.cableLeg[1]}" x2="${figR(l.e[0])}" y2="${figR(l.e[1])}"/>`); }
+  const held = d.held;
+  if (held) for (const h of hands.sort((x, y) => (y.far ? 1 : 0) - (x.far ? 1 : 0))) {
+    const [x, y] = h.e, o = h.far ? ' opacity=".55"' : '';
+    if (held === 'db') out.push(`<circle class="fg-db" cx="${figR(x)}" cy="${figR(y)}" r="4.4"${o}/>`);
+    else if (held === 'bar') out.push(`<circle class="fg-bar" cx="${figR(x)}" cy="${figR(y)}" r="2.8"${o}/>`);
+    else if (held === 'rope') out.push(`<circle class="fg-bar" cx="${figR(x)}" cy="${figR(y)}" r="2.2"${o}/><circle class="fg-bar" cx="${figR(x + 4)}" cy="${figR(y - 3)}" r="1.8"${o}/>`);
+    else if (held === 'cuff') out.push(`<circle class="fg-cuff" cx="${figR(x)}" cy="${figR(y)}" r="3.2"${o}/>`);
+  }
+  return out.join('');
+}
+const FIGS = (() => {
+const FLAT = [['ln', 64, 80, 146, 80, 6], ['ln', 72, 83, 72, 108, 3], ['ln', 138, 83, 138, 108, 3]];
+const ST = (hx, hy, t, a, l, x) => ({ h: [hx, hy], t, a, l, ...(x || {}) });
+const stand = (a, extra) => ST(100, 62, 0, a, [102, 108, -1, 6, 0], extra);
+const FIGS = {
+  fbp: { v: 's', props: FLAT, held: 'db', A: ST(120, 74, -90, [5, -12, 1], [134, 108, -1, 6, 0]), B: ST(120, 74, -90, [1, -32, 1], [134, 108, -1, 6, 0]), n: ['Unten', 'Oben'] },
+  ibp: { v: 's', props: [['ln', 110, 82, 150, 82, 6], ['ln', 122, 80, 90, 57, 6], ['ln', 118, 85, 118, 108, 3], ['ln', 142, 85, 142, 108, 3]], held: 'db',
+    A: ST(122, 76, -55, [6, -8, 1], [136, 108, -1, 6, 0]), B: ST(122, 76, -55, [18, -27, 1], [136, 108, -1, 6, 0]), n: ['Unten', 'Oben'] },
+  sdp: { v: 's', props: [['ln', 98, 90, 134, 90, 6], ['ln', 112, 88, 105, 44, 6], ['ln', 104, 93, 104, 108, 3], ['ln', 128, 93, 128, 108, 3]], held: 'db',
+    A: ST(112, 84, -10, [4, -12, 1], [136, 107, -1, 6, 0]), B: ST(112, 84, -10, [3, -31, 1], [136, 107, -1, 6, 0]), n: ['Unten', 'Oben'] },
+  lat: { v: 'f', held: 'db', A: stand([3, 31, .5], { l: [8, 108] }), B: stand([31, -3, 1], { l: [8, 108] }), n: ['Unten', 'Schulterhöhe'] },
+  dfly: { v: 'fl', props: [['ln', 62, 86, 138, 86, 6]], held: 'db', A: { h: [100, 74], t: 0, a: [1, -32, 0] }, B: { h: [100, 74], t: 0, a: [30, 8, 1] }, n: ['Oben', 'Unten'] },
+  tpd: { v: 's', props: [['post', 150]], cable: [150, 14], held: 'rope', A: ST(100, 62, 8, [17, 8, 1], [102, 108, -1, 6, 0]), B: ST(100, 62, 8, [6, 31, 1], [102, 108, -1, 6, 0]), n: ['Oben', 'Unten'] },
+  ote: { v: 's', props: [['post', 34]], cable: [34, 14], held: 'rope', A: ST(100, 62, 5, [-9, -8, 1], [112, 108, -1, 6, 0], { l2: [84, 108, 1, 6, 0] }), B: ST(100, 62, 5, [20, -26, 1], [112, 108, -1, 6, 0], { l2: [84, 108, 1, 6, 0] }), n: ['Gebeugt', 'Gestreckt'] },
+  lpd: { v: 's', props: [['ln', 150, 8, 112, 8, 4], ['post', 150], ['ln', 70, 92, 98, 92, 6], ['ln', 80, 95, 80, 108, 3]], cable: [112, 8], held: 'bar',
+    A: ST(88, 86, -12, [12, -31, 1], [110, 108, -1, 6, 0]), B: ST(88, 86, -12, [14, 3, 1], [110, 108, -1, 6, 0]), n: ['Oben', 'Unten'] },
+  row: { v: 's', props: [['post', 160], ['ln', 50, 94, 86, 94, 6], ['ln', 60, 97, 60, 108, 3]], cable: [160, 102], held: 'bar',
+    A: ST(68, 88, 0, [32, 4, 1], [112, 100, -1, 6, 0]), B: ST(68, 88, -8, [2, 22, 1], [112, 100, -1, 6, 0]), n: ['Gestreckt', 'Gezogen'] },
+  dbr: { v: 's', props: [['ln', 60, 80, 126, 80, 6], ['ln', 66, 83, 66, 108, 3], ['ln', 120, 83, 120, 108, 3]], held: 'db', one: false,
+    A: ST(84, 61, 78, [2, 31, 1], [76, 108, -1, 6, 0], { l2: [60, 76, -1, 0, 0], a2: [1, 25, 1] }), B: ST(84, 61, 78, [-18, 10, 1], [76, 108, -1, 6, 0], { l2: [60, 76, -1, 0, 0], a2: [1, 25, 1] }), n: ['Unten', 'Oben'] },
+  sap: { v: 's', props: [['ln', 160, 10, 136, 10, 4], ['post', 160]], cable: [136, 10], held: 'cuff', A: ST(100, 62, 12, [27, -17, 0], [102, 108, -1, 6, 0]), B: ST(100, 62, 12, [-2, 32, 0], [102, 108, -1, 6, 0]), n: ['Oben', 'Unten'] },
+  fp: { v: 's', props: [['post', 160]], cable: [160, 36], held: 'rope', A: stand([32, 5, 0]), B: stand([10, -4, -1]), n: ['Gestreckt', 'Zum Gesicht'] },
+  ham: { v: 's', held: 'db', A: stand([1, 31, 1]), B: stand([13, 6, 1]), n: ['Unten', 'Oben'] },
+  icurl: { v: 's', props: [['ln', 110, 90, 142, 90, 6], ['ln', 124, 86, 101, 58, 6], ['ln', 118, 93, 118, 108, 3], ['ln', 138, 93, 138, 108, 3]], held: 'db',
+    A: ST(124, 84, -40, [-2, 31, 1], [134, 108, -1, 6, 0]), B: ST(124, 84, -40, [14, 10, 1], [134, 108, -1, 6, 0]), n: ['Gestreckt', 'Oben'] },
+  bss: { v: 's', props: [['ln', 24, 79, 64, 79, 6], ['ln', 30, 82, 30, 108, 3]], held: 'db',
+    A: ST(104, 62, 6, [0, 31, 1], [122, 108, -1, 6, 0], { l2: [60, 74, -1, 4, 0] }), B: ST(102, 84, 8, [0, 31, 1], [122, 108, -1, 6, 0], { l2: [60, 74, -1, 4, 0] }), n: ['Oben', 'Unten'] },
+  gob: { v: 's', held: 'db', A: stand([9, 10, 1]), B: ST(84, 88, 28, [10, 2, 1], [104, 108, -1, 6, 0]), n: ['Stehen', 'Tief'] },
+  rdl: { v: 's', held: 'db', A: stand([3, 31, 1], { l: [98, 108, -1, 6, 0] }), B: ST(84, 66, 72, [-1, 31, 1], [98, 108, -1, 6, 0]), n: ['Stehen', 'Hüfte zurück'] },
+  clc: { v: 's', props: [['post', 160]], cableLeg: [160, 104], held: 'cuff', A: ST(124, 62, 4, [32, -2, 0], [124, 108, -1, 6, 0], { l2: [124, 108, -1, 6, 0] }),
+    B: ST(124, 62, 4, [32, -2, 0], [110, 84, -1, 2, 8], { l2: [124, 108, -1, 6, 0] }), n: ['Gestreckt', 'Gebeugt'] },
+  calf: { v: 's', props: [['ln', 74, 106, 116, 106, 6]], held: 'db', A: ST(100, 54, 0, [1, 31, 1], [98, 100, -1, 7, 3]), B: ST(100, 45, 0, [1, 31, 1], [98, 91, -1, 8, 12]), n: ['Unten', 'Oben'] },
+  plk: { v: 's', A: ST(74, 84, 80, [20, 26, 1], [34, 107, -1, 2, 0]), B: ST(74, 84, 80, [20, 26, 1], [34, 107, -1, 2, 0]), n: ['Halten', 'Halten'] },
+  hth: { v: 's', props: [['ln', 36, 84, 80, 84, 6], ['ln', 42, 87, 42, 108, 3], ['ln', 74, 87, 74, 108, 3]], held: 'db',
+    A: ST(106.5, 92, -68, [30, 8, 1], [122, 108, -1, 6, 0]), B: ST(108.5, 74.3, -100, [32, -10, 1], [122, 108, -1, 6, 0]), n: ['Unten', 'Oben'] },
+  ccp: { v: 's', props: [['post', 30]], cable: [30, 46], held: 'cuff', one: true, A: ST(100, 62, 3, [12, 6, 1], [110, 108, -1, 6, 0], { l2: [88, 108, 1, 6, 0] }), B: ST(100, 62, 3, [32, 2, 1], [110, 108, -1, 6, 0], { l2: [88, 108, 1, 6, 0] }), n: ['Brust', 'Gestreckt'] },
+  ccr: { v: 's', props: [['post', 150], ['ln', 54, 108, 120, 108, 2]], cable: [150, 10], held: 'rope', A: ST(96, 84, 0, [10, -14, 1], [72, 106, -1, 0, 0]), B: ST(96, 84, 50, [8, -6, 1], [72, 106, -1, 0, 0]), n: ['Oben', 'Eingerollt'] },
+  pal: { v: 'f', props: [['post', 170]], cable: [170, 40], held: 'rope', A: stand([-9, 12, 1], { l: [8, 108] }), B: stand([-8, 4, 0], { l: [8, 108] }), n: ['Brust', 'Arme vor'] },
+  stp: { v: 's', props: [['ln', 106, 90, 150, 90, 6], ['ln', 112, 93, 112, 108, 3], ['ln', 142, 93, 142, 108, 3]], held: 'db',
+    A: ST(108, 62, 0, [0, 31, 1], [126, 87, -1, 6, 0], { l2: [96, 108, -1, 6, 0] }), B: ST(122, 42, 0, [0, 31, 1], [126, 87, -1, 6, 0], { l2: [112, 100, -1, 6, 0] }), n: ['Unten', 'Oben'] },
+  clat: { v: 'f', props: [['post', 172]], cable: [172, 104], held: 'cuff', one: 'L', A: stand([-9, 31, 0], { l: [8, 108] }), B: stand([31, -3, 1], { l: [8, 108] }), n: ['Unten', 'Schulterhöhe'] },
+  crdl: { v: 's', props: [['post', 160]], cable: [160, 104], held: 'bar', A: stand([4, 31, 1], { l: [98, 108, -1, 6, 0] }), B: ST(84, 66, 72, [-1, 31, 1], [98, 108, -1, 6, 0]), n: ['Stehen', 'Hüfte zurück'] },
+  cfly: { v: 'f', props: [['post', 172]], cable: [172, 8], held: 'cuff', one: 'R', A: stand([30, -14, 1], { l: [8, 108] }), B: stand([-14, 26, 1], { l: [8, 108] }), n: ['Offen', 'Vor dem Körper'] },
+  icfly: { v: 'fl', props: [['ln', 62, 86, 138, 86, 6], ['post', 172]], cable: [172, 104], held: 'cuff', one: 'R', A: { h: [100, 74], t: 0, a: [30, 8, 1] }, B: { h: [100, 74], t: 0, a: [-6, -30, 1] }, n: ['Offen', 'Über der Brust'] },
+  srow: { v: 's', props: [['post', 160], ['ln', 50, 94, 86, 94, 6], ['ln', 60, 97, 60, 108, 3]], cable: [160, 102], held: 'cuff', one: true,
+    A: ST(68, 88, 0, [32, 4, 1], [112, 100, -1, 6, 0]), B: ST(68, 88, -8, [2, 22, 1], [112, 100, -1, 6, 0]), n: ['Gestreckt', 'Gezogen'] },
+  ccurl: { v: 's', props: [['post', 160]], cable: [160, 104], held: 'bar', A: stand([2, 31, 1]), B: stand([15, 12, 1]), n: ['Unten', 'Oben'] },
+  icc: { v: 's', props: [['post', 24], ['ln', 110, 90, 142, 90, 6], ['ln', 124, 86, 101, 58, 6], ['ln', 118, 93, 118, 108, 3], ['ln', 138, 93, 138, 108, 3]], cable: [24, 104], held: 'bar',
+    A: ST(124, 84, -40, [-2, 31, 1], [134, 108, -1, 6, 0]), B: ST(124, 84, -40, [14, 10, 1], [134, 108, -1, 6, 0]), n: ['Gestreckt', 'Oben'] },
+};
+// shared poses
+FIGS.ifly = { ...FIGS.dfly };
+FIGS.lpdc = FIGS.lpd;
+FIGS.rfly = { v: 'f', held: 'db', A: { h: [100, 64], t: 0, tl: .45, a: [3, 31, .5], l: [8, 108] }, B: { h: [100, 64], t: 0, tl: .45, a: [31, -3, 1], l: [8, 108] }, n: ['Unten', 'Schulterhöhe'] };
+
+return FIGS;
+})();
+
+const FIG_PERIOD = 3600;
+function figEase(x) { return x < .5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x); }
+function figKAt(ms) {
+  const p = ms % FIG_PERIOD / FIG_PERIOD; // 0-.12 hold start, .12-.5 up, .5-.62 hold end, .62-1 back
+  if (p < .12) return 0; if (p < .5) return figEase((p - .12) / .38); if (p < .62) return 1; return 1 - figEase((p - .62) / .38);
+}
+function figHTML(id) {
+  const d = FIGS[id]; if (!d) return '';
+  const still = JSON.stringify(d.A) === JSON.stringify(d.B), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const svg = (k, extra) => `<svg viewBox="0 -14 200 134" role="img" aria-label="Bewegungsablauf"${extra || ''}>${figSVG(d, k)}</svg>`;
+  if (still || reduce) return `<div class="figbox ${still ? '' : 'two'}">${svg(0)}${still ? '' : svg(1)}<p class="figcap">${still ? esc(d.n[0]) : esc(d.n[0]) + ' und ' + esc(d.n[1])}</p></div>`;
+  return `<div class="figbox" data-fig="${id}">${svg(0, ' id="figsvg"')}<p class="figcap" id="figcap"><b>${esc(d.n[0])}</b> <span>→</span> <span>${esc(d.n[1])}</span></p></div>`;
+}
+let figRaf = 0;
+function figPlay() {
+  cancelAnimationFrame(figRaf);
+  const box = $('.figbox[data-fig]'); if (!box) return;
+  const d = FIGS[box.dataset.fig], svg = $('#figsvg'), cap = $('#figcap'); if (!d || !svg) return;
+  const t0 = performance.now(); let lastPhase = -1;
+  const tick = now => {
+    if (!document.body.contains(svg) || !$('#sheet').classList.contains('show')) return;
+    const ms = now - t0, k = figKAt(ms);
+    svg.innerHTML = figSVG(d, k);
+    const ph = k > .5 ? 1 : 0;
+    if (ph !== lastPhase && cap) { lastPhase = ph; cap.innerHTML = ph ? `<span>${esc(d.n[0])}</span> <span>→</span> <b>${esc(d.n[1])}</b>` : `<b>${esc(d.n[0])}</b> <span>→</span> <span>${esc(d.n[1])}</span>`; }
+    figRaf = requestAnimationFrame(tick);
+  };
+  figRaf = requestAnimationFrame(tick);
 }
 
 /* ===================== Feedback: sound, haptics, toast ===================== */
@@ -1461,7 +1744,10 @@ async function lockScreen(on) {
 }
 function buildEx(id, before, planned, extra = {}) {
   const sg = suggest(id, before, planned), ex = S.exercises[id];
-  return { id, n: sg.sets.length, sets: sg.sets.map(x => ({ w: x.w, r: x.r, done: false })), note: '', why: sg.why, kind: sg.kind, rest: ex.rest, ...extra };
+  // Always start on the recommended lever. If the last session used the other one, convert the suggested stack weights to keep the same handle load.
+  const last = ex.equip === 'Kabel' ? lastRatio(id, before) : '', ratio = ex.equip === 'Kabel' ? (RATIO_REC[id] || last || '') : '';
+  const f = last && ratio && last !== ratio ? RATIO[last].f / RATIO[ratio].f : 1;
+  return { id, n: sg.sets.length, sets: sg.sets.map(x => ({ w: f !== 1 && num(x.w) > 0 ? snapW(ex, num(x.w) * f, 0) : x.w, r: x.r, done: false })), note: '', why: sg.why, kind: sg.kind, rest: ex.rest, ...(ratio ? { ratio } : {}), ...extra };
 }
 function startSession(day, quick) {
   if (S.draft) { openSession(); return; }
@@ -1519,7 +1805,7 @@ function shortName(n) { return n.replace(/ (KH|Kabel)$/, ''); }
 function lastSummary(id, before) {
   const h = exHistory(id, before); if (!h.length) return '';
   const l = h[h.length - 1], ex = S.exercises[id];
-  return 'Letztes Mal ' + relDay(l.t) + ': ' + l.sets.map(s => isTime(ex) ? s.r + ' s' : fmt(s.w, 2) + '×' + s.r).join(', ') + (l.effort ? ', ' + ['', 'leicht', 'passt', 'hart'][l.effort] : '');
+  return 'Letztes Mal ' + relDay(l.t) + (l.ratio && RATIO[l.ratio] ? ' mit ' + RATIO[l.ratio].short : '') + ': ' + l.sets.map(s => isTime(ex) ? s.r + ' s' : fmt(s.w, 2) + '×' + s.r).join(', ') + (l.effort ? ', ' + ['', 'leicht', 'passt', 'hart'][l.effort] : '');
 }
 function nextOpen(c) {
   const d = S.draft, g = FX.cards[c]; if (!g) return null;
@@ -1541,8 +1827,9 @@ function exSection(i, nx, ss) {
   const warm = e.warm && e.warm.length && !d.editOf ? `<div class="row between" style="margin-top:14px"><p class="xs c-amber" style="font-weight:700">Aufwärmen</p>${e.warm.some(w => !w.done) ? `<button class="xs mu" data-act="skipWarm" data-i="${i}" style="font-weight:700">überspringen</button>` : ''}</div><div class="sets" style="margin-top:6px">${e.warm.map((s, j) => setRow(ex, s, i, j, nx, true)).join('')}</div>` : '';
   return `<div class="fx-ex">
     <div class="row" style="align-items:flex-start"><h2 class="fx-name grow" style="${ss ? 'font-size:24px' : ''}">${esc(ex.name)}</h2><button class="iconbtn plain" data-act="exMenu" data-i="${i}" aria-label="Übungsoptionen">${icon('dots')}</button></div>
-    <p class="fx-sub">${e.n || e.sets.length} × ${ex.min} bis ${ex.max}${T ? ' s' : ' Wdh.'}${ex.equip === 'KH' ? (ONE_DB.has(e.id) ? ', eine Hantel' : ', kg pro Hand') : ''} ${m ? tierBadge(m.tier) : ''}</p>
+    <p class="fx-sub">${e.n || e.sets.length} × ${ex.min} bis ${ex.max}${T ? ' s' : ' Wdh.'}${ex.equip === 'KH' ? (ONE_DB.has(e.id) ? ', eine Hantel' : ', kg pro Hand') : ex.equip === 'Kabel' ? ', kg am Stack' : ''} ${m ? tierBadge(m.tier) : ''}</p>
     ${HOWTO[e.id] ? `<button class="row" style="margin-top:10px;gap:8px;text-align:left;width:100%;background:rgba(255,255,255,.05);border-radius:14px;padding:10px 12px" data-act="how" data-id="${e.id}"><span class="grow sm">${esc(HOWTO[e.id].setup)}</span><span class="chip" style="background:var(--btn);color:#fff">So geht's</span></button>` : `<button class="chip" style="margin-top:10px" data-act="how" data-id="${e.id}">So geht's</button>`}
+    ${ex.equip === 'Kabel' && !T ? leverHTML(i, e) : ''}
     ${e.why ? `<p class="fx-why ${e.kind || ''}">${esc(e.why)}</p>` : ''}
     <p class="fx-sub">${esc(lastSummary(e.id, before))}</p>
     ${e.note ? `<p class="fx-sub" style="color:var(--tx)">📝 ${esc(e.note)}</p>` : ''}
@@ -1551,6 +1838,13 @@ function exSection(i, nx, ss) {
     <button class="chip" style="margin-top:10px" data-act="addSet" data-i="${i}">+ Satz</button>
     ${allDone && !T && !d.editOf ? `<p class="sm" style="margin-top:18px;font-weight:700">Wie hat sich das angefühlt?</p><div class="effort">${[[1, 'Leicht'], [2, 'Passt'], [3, 'Hart']].map(([v, l]) => `<button data-act="effort" data-i="${i}" data-v="${v}" class="${e.effort === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
   </div>`;
+}
+function leverHTML(i, e) {
+  const r = e.ratio, info = r && RATIO[r], rec = RATIO_REC[e.id];
+  if (RATIO_ONLY.has(e.id)) return `<div class="note" style="margin-top:12px"><b>Hebel am Turm.</b> Nur seitlich 2:1. Am Griff liegt die Hälfte der Zahl vom Stack an.</div>`;
+  return `<div style="margin-top:12px"><p class="xs ${r ? 'mu' : 'c-amber'}" style="font-weight:700">Hebel am Turm${r ? '' : ': bitte wählen'}</p>
+    <div class="effort" style="margin-top:6px">${Object.entries(RATIO).map(([k, v]) => `<button data-act="ratio" data-i="${i}" data-v="${k}" class="${r === k ? 'on' : ''}" style="padding:10px 6px">${v.label}<br><span style="font-weight:500;font-size:12px">${v.sub}${rec === k ? ', empfohlen' : ''}</span></button>`).join('')}</div>
+    ${info ? `<p class="mu xs" style="margin-top:6px">${info.f === 1 ? 'Am Griff liegt die volle Zahl vom Stack an.' : 'Am Griff liegt nur die Hälfte der Zahl vom Stack an.'}</p>` : ''}</div>`;
 }
 function stepper(f, v, i, j, unit, warm) {
   const wa = warm ? ' data-warm="1"' : '';
@@ -1629,7 +1923,7 @@ function finishSession(force) {
   if (open && !force) return confirmSheet(open + (open === 1 ? ' Satz ist' : ' Sätze sind') + ' noch offen. Trotzdem ' + (d.editOf ? 'speichern' : 'beenden') + '?', d.editOf ? 'Speichern' : 'Beenden', 'finishForce');
   closeSheet(); Timer.stop();
   const clean = { id: d.id, day: d.day, start: d.start, end: d.end || Date.now(), note: d.note || '', ...(d.quick ? { quick: true } : {}), ...(d.deload ? { deload: true } : {}),
-    ex: d.ex.map(e => ({ id: e.id, note: e.note || '', ...(e.effort ? { effort: e.effort } : {}), ...(e.ss ? { ss: e.ss } : {}), sets: e.sets.map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, done: !!s.done })) })) };
+    ex: d.ex.map(e => ({ id: e.id, note: e.note || '', ...(e.effort ? { effort: e.effort } : {}), ...(e.ss ? { ss: e.ss } : {}), ...(e.ratio ? { ratio: e.ratio } : {}), sets: e.sets.map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, done: !!s.done })) })) };
   document.body.classList.remove('insess'); $('#sess').classList.remove('show'); lockScreen(false);
   if (d.editOf) {
     const k = S.sessions.findIndex(s => s.id === d.editOf); clean.id = d.editOf;
@@ -1702,7 +1996,7 @@ const Timer = {
 /* ===================== Sheets ===================== */
 function pickDaySheet() {
   const c = cycleState();
-  sheet(`<h2>Welcher Tag?</h2><p class="mu sm" style="margin-top:4px">A, B und C laufen rollierend. Bonus D schiebt den Zyklus nicht weiter.</p><div class="list" style="margin-top:12px">${PLAN_DAYS.map(k => `<div class="li"><span class="dot bg-${DAYMETA[k].col}"></span><button class="grow" style="text-align:left" data-act="start" data-day="${k}"><span class="t">${DAYMETA[k].name}</span>${k === c.next ? ' <span class="mu sm">empfohlen</span>' : ''}<br><span class="mu sm">${DAYMETA[k].focus}, ca. ${estMinutes(k)} min</span></button><button class="chip" data-act="start" data-day="${k}" data-quick="1">30 min</button></div>`).join('')}</div>`);
+  sheet(`<h2>Welcher Tag?</h2><p class="mu sm" style="margin-top:4px">Push, Pull und Legs laufen rollierend. Bonus D schiebt den Zyklus nicht weiter.</p><div class="list" style="margin-top:12px">${PLAN_DAYS.map(k => `<div class="li"><span class="dot bg-${DAYMETA[k].col}"></span><button class="grow" style="text-align:left" data-act="start" data-day="${k}"><span class="t">${DAYMETA[k].name}</span>${k === c.next ? ' <span class="mu sm">empfohlen</span>' : ''}<br><span class="mu sm">${DAYMETA[k].focus}, ca. ${estMinutes(k)} min</span></button><button class="chip" data-act="start" data-day="${k}" data-quick="1">30 min</button></div>`).join('')}</div>`);
 }
 function overviewSheet() {
   const d = S.draft;
@@ -1788,7 +2082,7 @@ function settingsView() {
     <div><label class="lb">Einheiten/Wo</label><input class="f" data-set="weeklyTarget" data-num="1" inputmode="numeric" value="${st.weeklyTarget}"></div>
     <div><label class="lb">Laufband/Wo</label><input class="f" data-set="cardioTarget" data-num="1" inputmode="numeric" value="${st.cardioTarget}"></div></div>
     <label class="lb">Protein-Ziel pro Tag (g)</label><input class="f" data-set="proteinTarget" data-num="1" inputmode="numeric" value="${st.proteinTarget}">
-    <p class="mu xs" style="margin-top:10px">Ganzkörper rollierend A, B, C, als Nächstes ${DAYMETA[c.next].name}. Bonus D verschiebt den Zyklus nicht.</p>
+    <p class="mu xs" style="margin-top:10px">Push, Pull, Legs rollierend, als Nächstes ${DAYMETA[c.next].name}. Bonus D verschiebt den Zyklus nicht.</p>
     <div class="list" style="margin-top:10px;background:var(--s2)">
       <button class="li" data-act="toggle" data-k="sound"><span class="grow">Töne</span><span class="mu">${st.sound ? 'an' : 'aus'}</span></button>
       <button class="li" data-act="toggle" data-k="haptics"><span class="grow">Vibration</span><span class="mu">${st.haptics ? 'an' : 'aus'}</span></button>
@@ -1866,7 +2160,7 @@ function exportIcs() {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Murmel//DE', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:murmel-training-' + uid() + '@murmel', 'DTSTAMP:' + stamp,
     'DTSTART:' + f(d.getTime()), 'DTEND:' + f(d.getTime() + 60 * 60000), 'RRULE:FREQ=WEEKLY;BYDAY=' + days.map(x => BY[x]).join(','),
-    'SUMMARY:Murmel Training', 'DESCRIPTION:Ganzkörper A\\, B\\, C rollierend. Öffne Murmel für den nächsten Tag.',
+    'SUMMARY:Murmel Training', 'DESCRIPTION:Push\\, Pull\\, Legs rollierend. Öffne Murmel für den nächsten Tag.',
     'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Gleich Training', 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   download('murmel-training.ics', ics, 'text/calendar');
   toast('Kalender-Datei erstellt');
@@ -2170,6 +2464,15 @@ const ACT = {
   go: el => { closeSheet(); goCard(+el.dataset.c); },
   overview: () => overviewSheet(),
   how: el => howSheet(el.dataset.id),
+  ratio: el => {
+    const i = +el.dataset.i, v = el.dataset.v, e = S.draft.ex[i], ex = S.exercises[e.id]; if (!e || e.ratio === v) return;
+    if (RATIO_ONLY.has(e.id) && v !== '21') return;
+    const old = e.ratio, f = old ? RATIO[old].f / RATIO[v].f : 1; e.ratio = v;
+    // Same load at the handle: halve the stack number when moving to 1:1, double it when moving to 2:1.
+    if (old && f !== 1) for (const s of [...e.sets, ...(e.warm || [])]) if (!s.done && num(s.w) > 0) s.w = snapW(ex, num(s.w) * f, 0);
+    save(); refreshCard(cardOf(i)); buzz(10);
+    toast(old ? 'Hebel ' + RATIO[v].short + ', offene Sätze auf gleiche Last am Griff umgerechnet' : 'Hebel ' + RATIO[v].short);
+  },
   effort: el => { const i = +el.dataset.i, e = S.draft.ex[i], c = cardOf(i); e.effort = +el.dataset.v; save(); refreshCard(c); buzz(10);
     const g = FX.cards[c]; if (g.every(k => isTime(S.exercises[S.draft.ex[k].id]) || S.draft.ex[k].effort)) setTimeout(() => goCard(c + 1), 450); },
   skipWarm: el => { const e = S.draft.ex[+el.dataset.i]; e.warm = []; save(); refreshCard(cardOf(+el.dataset.i)); },
@@ -2365,7 +2668,7 @@ function coachFacts() {
     deload: { aktiv: !!DL.active, empfohlen: !!DL.recommend, trainingswochenSeitDeload: DL.weeksIn || 0 }, comebackPhase: R.phase,
   };
 }
-const COACH_SYS = 'Du bist ein erfahrener, nüchterner Krafttrainer. Der Nutzer trainiert zu Hause (Kurzhanteln 4 bis 36 kg, Kabelzug, Bank, Laufband) im Ganzkörper-Rhythmus A, B, C, will Fett verlieren und dabei stark bleiben. ' +
+const COACH_SYS = 'Du bist ein erfahrener, nüchterner Krafttrainer. Der Nutzer trainiert zu Hause (Kurzhanteln 4 bis 36 kg, Kabelzug, Bank, Laufband) im Push-Pull-Legs-Rhythmus, will Fett verlieren und dabei stark bleiben. ' +
   'Du bekommst seine Daten als JSON. Antworte NUR mit einem JSON-Objekt: {"zusammenfassung": "2 bis 4 Sätze zur Lage", "fokus": "ein Satz, worauf es nächste Woche ankommt", "deload": true/false, "anpassungen": [{"id": "Übungs-ID aus den Daten", "kg": Zahl, "warum": "ein kurzer Satz"}]}. ' +
   'Anpassungen nur dort, wo der App-Vorschlag klar zu verbessern ist (Stagnation, Erholung schlecht, Rückkehr nach Pause, Kalorien-Defizit). Höchstens 5. kg bei Kurzhanteln pro Hand. Keine Sprünge über 10 Prozent über dem letzten Arbeitsgewicht. Bei Unsicherheit weglassen.' + STYLE_RULE;
 async function coachAI() {
@@ -2549,7 +2852,7 @@ async function videoFrames(file, n) {
   URL.revokeObjectURL(url); return out;
 }
 function formSheet() {
-  const nxt = cycleState().next, ids = [...new Set([...dayEntries(nxt), ...dayEntries('a'), ...dayEntries('b'), ...dayEntries('c')].map(x => x.id))].filter(id => !isTime(S.exercises[id]));
+  const nxt = cycleState().next, ids = [...new Set([...dayEntries(nxt), ...MAIN_DAYS.flatMap(k => dayEntries(k))].map(x => x.id))].filter(id => !isTime(S.exercises[id]));
   sheet(`<p class="eyebrow">Formcheck</p><h2 style="margin-top:4px">Welche Übung?</h2><p class="mu sm" style="margin-top:6px">Du wählst danach ein kurzes Video (ein Satz, seitlich gefilmt). Murmel zieht daraus fünf Bilder und schickt nur diese an Claude.</p>
     <div class="list" style="margin-top:12px;max-height:46vh;overflow:auto">${ids.map(id => `<button class="li" data-act="formPick" data-id="${id}"><span class="grow">${esc(S.exercises[id].name)}</span></button>`).join('')}</div>`);
 }
