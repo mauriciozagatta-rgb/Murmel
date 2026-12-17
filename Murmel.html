@@ -282,7 +282,7 @@ body.insess{overflow:hidden}
 'use strict';
 /* ===================== Utilities ===================== */
 const VERSION = '7.1';
-const PLAN_VERSION = 5;
+const PLAN_VERSION = 6;
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -378,8 +378,8 @@ const DEFAULT_EX = [
 // Classic PPL: rolling Push, Pull, Legs. D is an optional upper body bonus that never shifts the cycle.
 // Old full body days a, b, c stay in DAYMETA as legacy so history keeps its names.
 const PLAN = {
-  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['clat', 3, 's1'], ['tpd', 3], ['ote', 2]],
-  pull: [['lpd', 3], ['row', 3], ['dbr', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ham', 2, 's2']],
+  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['tpd', 3, 's1'], ['clat', 3, 's2'], ['ote', 2, 's2']],
+  pull: [['lpd', 3], ['row', 3], ['dbr', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ccurl', 2, 's2']],
   legs: [['gob', 3], ['rdl', 3], ['bss', 2], ['clc', 3, 's1'], ['calf', 3, 's1'], ['ccr', 2]],
   d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
 };
@@ -1003,7 +1003,7 @@ const HOWTO = {
     'Nach unten drücken, bis die Arme gestreckt sind. Mit Seil unten die Hände auseinanderziehen.',
     'Langsam zurück, bis die Unterarme etwa waagrecht sind.'],
     tip: 'Die Ellbogen bewegen sich nicht. Wenn die Schultern mitarbeiten, Gewicht runter.' },
-  ote: { setup: 'Obere Rolle, Seil. Rücken zum Turm.', steps: [
+  ote: { setup: 'Untere Rolle, Seil. Rücken zum Turm.', steps: [
     'Seil hinter dem Kopf greifen, einen Schritt vom Turm weg, Schrittstellung, Oberkörper leicht vorgelehnt.',
     'Ellbogen zeigen nach vorn und bleiben neben dem Kopf.',
     'Arme nach vorn oben strecken, dann langsam zurück, bis du hinten im Oberarm eine Dehnung spürst.'],
@@ -1028,12 +1028,12 @@ const HOWTO = {
     'Die Hantel hängt unter der Schulter. In einem Bogen zur Hüfte ziehen, Ellbogen nah am Körper.',
     'Oben eine Sekunde halten, langsam ablassen. Dann Seite wechseln.'],
     tip: 'Der Oberkörper dreht nicht auf. Gewicht im Satz bedeutet pro Seite.' },
-  sap: { setup: 'Obere Rolle, beide Handgelenksmanschetten am Karabiner.', steps: [
+  sap: { setup: 'Beide Türme oben, an jedem eine Handgelenksmanschette.', steps: [
     'Manschetten anlegen, zwei Schritte zurück, Hüfte leicht gebeugt, Arme fast gestreckt auf Kopfhöhe.',
     'Mit gestreckten Armen in einem Bogen nach unten bis zu den Oberschenkeln ziehen.',
     'Den Lat unten kurz anspannen, dann langsam zurück nach oben.'],
     tip: 'Durch die Manschetten fällt der Griff weg und der Lat arbeitet allein. Die Ellbogen beugen sich nicht.' },
-  fp: { setup: 'Obere Rolle, Seil. Ohne Seil die beiden Handgelenksmanschetten.', steps: [
+  fp: { setup: 'Obere Rolle, Seil.', steps: [
     'Einen Schritt zurück, Arme gestreckt nach oben vorn, leichte Rücklage.',
     'Zum Gesicht ziehen, Hände auseinander, Ellbogen hoch und nach außen.',
     'Am Ende die Hände nach hinten drehen, als würdest du einen Doppelbizeps zeigen. Langsam zurück.'],
@@ -1124,17 +1124,17 @@ const HOWTO = {
     'Beinrückseite stark dehnen lassen, der Rücken bleibt gerade.',
     'Mit dem Gesäß nach vorn wieder aufrichten.'],
     tip: 'Das Kabel zieht dich nach vorn, dagegen halten. Die Bewegung kommt aus der Hüfte, nicht aus dem Rücken.' },
-  cfly: { setup: 'Obere Rolle, eine Handgelenksmanschette. Seitlich zum Turm.', steps: [
-    'Manschette ans äußere Handgelenk, ein Schritt vom Turm weg, Schrittstellung, Oberkörper leicht nach vorn.',
-    'Arm seitlich oben, Ellbogen leicht gebeugt, Brust offen.',
-    'In einem Bogen schräg nach unten vor die Körpermitte ziehen, als würdest du etwas zusammenpressen.',
-    'Unten kurz halten, langsam zurück bis zur Dehnung. Alle Wiederholungen, dann Seite wechseln.'],
+  cfly: { setup: 'Beide Türme oben, an jedem eine Handgelenksmanschette. Mittig zwischen den Türmen stehen.', steps: [
+    'Manschetten an beide Handgelenke, einen Schritt nach vorn, Schrittstellung, Oberkörper leicht nach vorn.',
+    'Arme seitlich oben, Ellbogen leicht gebeugt, Brust offen.',
+    'Beide Arme gleichzeitig in einem Bogen schräg nach unten vor die Körpermitte ziehen, als würdest du etwas zusammenpressen.',
+    'Unten kurz halten, langsam zurück bis zur Dehnung.'],
     tip: 'Der Ellbogenwinkel bleibt gleich. Wenn du den Arm beugst und streckst, ist es ein Drücken.' },
-  icfly: { setup: 'Schrägbank auf etwa 30 Grad vor dem Turm, untere Rolle, eine Handgelenksmanschette.', steps: [
-    'Bank so stellen, dass du seitlich zum Turm liegst und die untere Rolle auf Höhe deiner Schulter ist.',
-    'Manschette ans Handgelenk der Hand zum Turm, Arm weit zur Seite geöffnet, Ellbogen leicht gebeugt.',
-    'In einem Bogen schräg nach oben über die obere Brust ziehen.',
-    'Langsam zurück bis zur Dehnung. Alle Wiederholungen, dann Bank umdrehen und Seite wechseln.'],
+  icfly: { setup: 'Schrägbank auf etwa 30 Grad mittig zwischen beiden Türmen, beide Türme unten, an jedem eine Handgelenksmanschette.', steps: [
+    'Bank mittig zwischen die Türme stellen, beide Rollen unten.',
+    'Manschetten an beide Handgelenke, Arme weit zur Seite geöffnet, Ellbogen leicht gebeugt.',
+    'Beide Arme in einem Bogen schräg nach oben über der oberen Brust zusammenführen.',
+    'Langsam zurück bis zur Dehnung.'],
     tip: 'Schulterblätter fest an die Lehne, sonst dreht die Schulter nach vorn.' },
   srow: { setup: 'Untere Rolle, eine Handgelenksmanschette, Hebel seitlich (2:1). Flachbank zum Sitzen.', steps: [
     'Bank längs vor den Turm stellen, seitlich draufsetzen, Füße fest am Boden, Oberkörper aufrecht.',
@@ -1158,14 +1158,14 @@ const HOWTO = {
 const HOWUSE = {
   fbp: 'Flachbank, zwei Hanteln', ibp: 'Schrägbank (30 Grad), zwei Hanteln', sdp: 'Bank fast senkrecht, zwei Hanteln', lat: 'Zwei leichte Hanteln',
   dfly: 'Bank auf Decline mit Fußpolster, zwei Hanteln', ifly: 'Schrägbank (30 Grad), zwei Hanteln',
-  tpd: 'Obere Rolle, Seil oder gerade Stange', ote: 'Obere Rolle, Seil', lpd: 'Latzugsitz, lange Stange', lpdc: 'Latzugsitz, gerade Stange oder V-Griff im Untergriff',
-  row: 'Untere Rolle, Flachbank als Sitz, V-Griff oder Stange', dbr: 'Flachbank, eine Hantel', sap: 'Obere Rolle, zwei Handgelenksmanschetten',
-  fp: 'Obere Rolle, Seil oder zwei Handgelenksmanschetten', rfly: 'Schrägbank (30 bis 45 Grad), zwei leichte Hanteln', ham: 'Zwei Hanteln',
+  tpd: 'Obere Rolle, Seil oder gerade Stange', ote: 'Untere Rolle, Seil', lpd: 'Latzugsitz, lange Stange', lpdc: 'Latzugsitz, gerade Stange oder V-Griff im Untergriff',
+  row: 'Untere Rolle, Flachbank als Sitz, V-Griff oder Stange', dbr: 'Flachbank, eine Hantel', sap: 'Beide Türme oben, zwei Handgelenksmanschetten',
+  fp: 'Obere Rolle, Seil', rfly: 'Schrägbank (30 bis 45 Grad), zwei leichte Hanteln', ham: 'Zwei Hanteln',
   icurl: 'Schrägbank (45 bis 60 Grad), zwei Hanteln', bss: 'Flachbank, zwei Hanteln', gob: 'Eine Hantel', rdl: 'Zwei Hanteln',
   clc: 'Untere Rolle, Knöchelmanschette', calf: 'Zwei Hanteln, Stufe oder Brett', plk: 'Matte',
   hth: 'Flachbank, eine Hantel, Handtuch', ccp: 'Rolle auf Brusthöhe, Handgelenksmanschette', ccr: 'Obere Rolle, Seil, Matte', pal: 'Rolle auf Brusthöhe, Seil',
-  stp: 'Flachbank, zwei Hanteln', clat: 'Untere Rolle, Handgelenksmanschette', crdl: 'Untere Rolle, gerade Stange', cfly: 'Obere Rolle, Handgelenksmanschette',
-  icfly: 'Schrägbank (30 Grad), untere Rolle, Handgelenksmanschette', srow: 'Untere Rolle, Handgelenksmanschette, Flachbank', ccurl: 'Untere Rolle, gerade Stange',
+  stp: 'Flachbank, zwei Hanteln', clat: 'Untere Rolle, Handgelenksmanschette', crdl: 'Untere Rolle, gerade Stange', cfly: 'Beide Türme oben, zwei Handgelenksmanschetten',
+  icfly: 'Schrägbank (30 Grad), beide Türme unten, zwei Handgelenksmanschetten', srow: 'Untere Rolle, Handgelenksmanschette, Flachbank', ccurl: 'Untere Rolle, gerade Stange',
   icc: 'Schrägbank (45 bis 60 Grad), untere Rolle, gerade Stange',
 };
 // Cable lever on the tower: side levers give 2:1 (handle load is half the stack), middle levers give 1:1 (full load, harder).
@@ -1173,6 +1173,25 @@ const RATIO = { '21': { short: '2:1', label: 'Seitlich 2:1', sub: 'leichter', f:
 // Recommended lever per cable exercise. Every session starts on it. RATIO_ONLY exercises only work with the side levers.
 const RATIO_REC = { cfly: '21', icfly: '21', clat: '21', fp: '21', sap: '21', srow: '21', ote: '21', ccurl: '21', icc: '21', pal: '21', clc: '21',
   lpd: '11', lpdc: '11', row: '11', crdl: '11', ccp: '11', tpd: '11', ccr: '11' };
+// Stations an exercise occupies. A superset is set up once before the first set, so two exercises may not share a station.
+// T2 = both side towers, T1 = one side tower (two T1 exercises fit: one left, one right), O = upper pulley, U = lower pulley,
+// DB = two dumbbells, DB1 = one dumbbell (two DB1 exercises fit: one dumbbell each).
+const STATION = {
+  cfly: 'T2', icfly: 'T2', sap: 'T2', clat: 'T1', ccp: 'T1', pal: 'T1',
+  lpd: 'O', lpdc: 'O', tpd: 'O', fp: 'O', ccr: 'O',
+  row: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U', ote: 'U', srow: 'U',
+  fbp: 'DB', ibp: 'DB', sdp: 'DB', lat: 'DB', dfly: 'DB', ifly: 'DB', rfly: 'DB', ham: 'DB', icurl: 'DB', bss: 'DB', rdl: 'DB', calf: 'DB', stp: 'DB',
+  gob: 'DB1', dbr: 'DB1', hth: 'DB1',
+};
+function ssClash(a, b) {
+  const x = STATION[a], y = STATION[b];
+  if (!x || !y) return false;
+  if ((x === 'T1' && y === 'T1') || (x === 'DB1' && y === 'DB1')) return false;
+  const tower = k => k === 'T1' || k === 'T2';
+  if (tower(x) && tower(y)) return true;
+  if (x === 'DB1' && y === 'DB' || x === 'DB' && y === 'DB1') return true;
+  return x === y;
+}
 const RATIO_ONLY = new Set(['cfly', 'icfly', 'clat']);
 function lastRatio(id, before) {
   const xs = finished().filter(x => !before || x.start < before);
@@ -2501,7 +2520,7 @@ const ACT = {
   saveDb: () => { const a = $('#dbW').value.trim().split(/[\s;]+/).map(num).filter(v => v > 0).sort((x, y) => x - y); if (!a.length) return toast('Bitte Gewichte eintragen'); S.settings.dbW = [...new Set(a)]; save(); settingsView(); toast(a.length + ' Gewichte gespeichert'); },
   daySS: el => { const a = S.days[el.dataset.day], j = +el.dataset.j, x = a[j];
     if (x.ss) { const tag = x.ss; a.forEach(y => { if (y.ss === tag) delete y.ss; }); }
-    else if (a[j + 1] && (() => { const ra = RATIO_REC[x.id], rb = RATIO_REC[a[j + 1].id]; return ra && rb && ra !== rb; })()) return toast('Kein Supersatz: die beiden brauchen verschiedene Hebel am Turm');
+    else if (a[j + 1] && ssClash(x.id, a[j + 1].id)) return toast('Kein Supersatz: beide brauchen denselben Platz am Gerät oder dieselben Hanteln');
     else if (a[j + 1]) { const tag = 's' + uid().slice(-4); x.ss = tag; a[j + 1].ss = tag; } else return toast('Supersatz braucht eine Übung darunter');
     save(); settingsView(); },
 
