@@ -282,7 +282,7 @@ body.insess{overflow:hidden}
 'use strict';
 /* ===================== Utilities ===================== */
 const VERSION = '7.1';
-const PLAN_VERSION = 4;
+const PLAN_VERSION = 5;
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -378,7 +378,7 @@ const DEFAULT_EX = [
 // Classic PPL: rolling Push, Pull, Legs. D is an optional upper body bonus that never shifts the cycle.
 // Old full body days a, b, c stay in DAYMETA as legacy so history keeps its names.
 const PLAN = {
-  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['clat', 3, 's1'], ['tpd', 3, 's2'], ['ote', 2, 's2']],
+  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['clat', 3, 's1'], ['tpd', 3], ['ote', 2]],
   pull: [['lpd', 3], ['row', 3], ['dbr', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ham', 2, 's2']],
   legs: [['gob', 3], ['rdl', 3], ['bss', 2], ['clc', 3, 's1'], ['calf', 3, 's1'], ['ccr', 2]],
   d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
@@ -2501,6 +2501,7 @@ const ACT = {
   saveDb: () => { const a = $('#dbW').value.trim().split(/[\s;]+/).map(num).filter(v => v > 0).sort((x, y) => x - y); if (!a.length) return toast('Bitte Gewichte eintragen'); S.settings.dbW = [...new Set(a)]; save(); settingsView(); toast(a.length + ' Gewichte gespeichert'); },
   daySS: el => { const a = S.days[el.dataset.day], j = +el.dataset.j, x = a[j];
     if (x.ss) { const tag = x.ss; a.forEach(y => { if (y.ss === tag) delete y.ss; }); }
+    else if (a[j + 1] && (() => { const ra = RATIO_REC[x.id], rb = RATIO_REC[a[j + 1].id]; return ra && rb && ra !== rb; })()) return toast('Kein Supersatz: die beiden brauchen verschiedene Hebel am Turm');
     else if (a[j + 1]) { const tag = 's' + uid().slice(-4); x.ss = tag; a[j + 1].ss = tag; } else return toast('Supersatz braucht eine Übung darunter');
     save(); settingsView(); },
 
