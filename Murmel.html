@@ -282,7 +282,10 @@ body.insess{overflow:hidden}
 'use strict';
 /* ===================== Utilities ===================== */
 const VERSION = '7.1';
-const PLAN_VERSION = 6;
+const PLAN_VERSION = 7;
+// Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
+const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
+const isTestT = t => t <= (num(S.settings.testUntil) || 0);
 const KEY = 'murmel:v5';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -378,7 +381,7 @@ const DEFAULT_EX = [
 // Classic PPL: rolling Push, Pull, Legs. D is an optional upper body bonus that never shifts the cycle.
 // Old full body days a, b, c stay in DAYMETA as legacy so history keeps its names.
 const PLAN = {
-  push: [['fbp', 3], ['sdp', 3], ['cfly', 2, 's1'], ['tpd', 3, 's1'], ['clat', 3, 's2'], ['ote', 2, 's2']],
+  push: [['fbp', 3], ['sdp', 3], ['cfly', 2], ['clat', 3], ['tpd', 3, 's1'], ['ote', 2, 's1']],
   pull: [['lpd', 3], ['row', 3], ['dbr', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ccurl', 2, 's2']],
   legs: [['gob', 3], ['rdl', 3], ['bss', 2], ['clc', 3, 's1'], ['calf', 3, 's1'], ['ccr', 2]],
   d: [['ifly', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
@@ -410,18 +413,18 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 6, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
-    ramp: { start: now },
+    schema: 7, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    ramp: { start: 0 },
     settings: {
       name: 'Mauricio', goalW: 85, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
       dbW: DB_DEFAULT.slice(), cableStep: 2.5, cableMax: 100, proteinTarget: 150,
-      calDays: [1, 3, 5], calTime: '18:30', lastDriveBackup: '',
+      calDays: [1, 3, 5], calTime: '18:30', lastDriveBackup: '', testUntil: TEST_END,
     },
     exercises: defaultExercises(),
     days: defaultDays(),
     sessions: [], body: [], recovery: [], cardio: [], diary: [], waist: [], photos: [], protein: {},
-    deload: null, lastDeloadEnd: 0,
+    deload: null, lastDeloadEnd: 0, archive: null,
     seen: { glanz: 0, rank: 0, tiers: {}, ach: {} },
     draft: null,
   };
@@ -471,7 +474,18 @@ const MIGRATIONS = [
     for (const k of Object.keys(ex)) if (!s.exercises[k]) s.exercises[k] = ex[k];
     s.days = defaultDays(); s.planV = 4; s.schema = 6;
   },
+  // 6 -> 7: no more comeback weeks, test phase, side raise single, overhead rope on a side tower. History stays untouched.
+  s => {
+    s.days = defaultDays(); s.planV = 7; s.ramp = { start: 0 }; s.schema = 7;
+  },
 ];
+// A superset needs one setup for the whole round. Pairs that share a station or need a rebuild become single exercises.
+function sanitizeSupersets(days) {
+  for (const k of Object.keys(days || {})) {
+    const a = days[k]; if (!Array.isArray(a)) continue;
+    a.forEach((x, j) => { const y = a[j + 1]; if (x && y && x.ss && x.ss === y.ss && ssClash(x.id, y.id)) { delete x.ss; delete y.ss; } });
+  }
+}
 function migrate(s) {
   const base = defaultState();
   if (!s || typeof s !== 'object') return base;
@@ -483,6 +497,7 @@ function migrate(s) {
   for (const k of Object.keys(base.seen)) if (s.seen[k] === undefined) s.seen[k] = base.seen[k];
   for (const k of Object.keys(base.days)) if (!Array.isArray(s.days[k])) s.days[k] = base.days[k];
   for (const k of Object.keys(s.days)) s.days[k] = s.days[k].map(x => typeof x === 'string' ? { id: x, sets: (s.exercises[x] || {}).sets || 3 } : x);
+  sanitizeSupersets(s.days);
   return s;
 }
 
@@ -559,16 +574,9 @@ function cycleState(list) {
   return { pos, seq, next: seq[pos], cycles };
 }
 
-/* ===================== Comeback ramp ===================== */
-// Sessions 1-3 after the ramp start: 2 sets at about 70 %. Sessions 4-6: full sets at about 85 %. Then normal.
-const RAMP = [{ f: .7, maxSets: 2 }, { f: .85, maxSets: 9 }];
-function rampInfo(before) {
-  const r = S.ramp; if (!r || !r.start) return { phase: 3 };
-  const xs = finished().filter(s => s.start >= r.start && (!before || s.start < before));
-  const n = xs.length;
-  const phase = n < 3 ? 1 : n < 6 ? 2 : 3;
-  return { phase, n, p2start: xs[3] ? xs[3].start : Infinity, left: phase === 1 ? 3 - n : phase === 2 ? 6 - n : 0 };
-}
+/* ===================== Comeback ramp (retired) ===================== */
+// Comeback weeks are gone. The function stays so older code paths and tests keep working: it always reports the normal phase.
+function rampInfo() { return { phase: 3 }; }
 const roundInc = (v, inc) => Math.max(inc, Math.round(v / inc) * inc);
 
 /* ===================== Exercise math ===================== */
@@ -583,7 +591,7 @@ function exHistory(exId, before, forSuggest) {
   const ex = S.exercises[exId], out = [];
   for (const s of finished()) {
     if (before && s.start >= before) continue;
-    if (forSuggest && s.deload) continue;
+    if (forSuggest && (s.deload || isTestT(s.start))) continue;
     const e = s.ex.find(x => x.id === exId); if (!e) continue;
     const ds = doneSets(e); if (!ds.length) continue;
     const topW = Math.max(...ds.map(x => num(x.w) || 0));
@@ -614,33 +622,23 @@ function suggest(exId, before, planned) {
 function suggestBase(exId, before, planned) {
   const ex = S.exercises[exId]; if (!ex) return null;
   const base = suggestCore(exId, before, planned || ex.sets);
-  const R = rampInfo(before);
-  if (R.phase >= 3) {
-    const DL = deloadInfo();
-    if (!before && DL.active && !isTime(ex)) {
-      const n = Math.max(1, Math.ceil((planned || ex.sets) / 2)), w = base.w > 0 ? snapW(ex, base.w * .9, 0) : base.w;
-      base.sets = Array.from({ length: n }, (_, i) => ({ w, r: (base.sets[i] || base.sets[0]).r })); base.w = w; base.kind = 'down';
-      base.why = 'Deload-Woche: ' + n + (n === 1 ? ' Satz' : ' Sätze') + ' bei etwa 90 %. Locker bleiben, nächste Woche geht es normal weiter.';
-    }
-    return base;
+  const DL = deloadInfo();
+  if (!before && DL.active && !isTime(ex)) {
+    const n = Math.max(1, Math.ceil((planned || ex.sets) / 2)), w = base.w > 0 ? snapW(ex, base.w * .9, 0) : base.w;
+    base.sets = Array.from({ length: n }, (_, i) => ({ w, r: (base.sets[i] || base.sets[0]).r })); base.w = w; base.kind = 'down';
+    base.why = 'Deload-Woche: ' + n + (n === 1 ? ' Satz' : ' Sätze') + ' bei etwa 90 %. Locker bleiben, nächste Woche geht es normal weiter.';
   }
-  const P = RAMP[R.phase - 1], n = Math.min(planned || ex.sets, P.maxSets);
-  base.sets = base.sets.slice(0, n);
-  const h = exHistory(exId, before, true), last = h[h.length - 1];
-  const tag = 'Comeback Woche ' + R.phase + ': ';
-  if (!last) base.why = tag + 'etwa ' + Math.round(P.f * 100) + ' % deines alten Gewichts, ' + (R.phase === 1 ? '2 Sätze, hör 3 Wdh. vor dem Limit auf.' : 'volle Sätze, 2 Wdh. Reserve.');
-  else if (R.phase === 2 && !isTime(ex) && last.t < R.p2start && last.topW > 0) {
-    const w = Math.max(snapW(ex, last.topW * RAMP[1].f / RAMP[0].f, 1), nextW(ex, last.topW, 1));
-    base.w = w; base.sets = base.sets.map(() => ({ w, r: ex.min })); base.kind = 'up';
-    base.why = tag + 'von 70 auf etwa 85 %. ' + fmt(w, 2) + ' kg, ' + ex.min + ' bis ' + ex.max + ' Wdh.';
-  } else base.why = tag + (R.phase === 1 ? 'locker bleiben, 3 Wdh. Reserve. ' : '') + base.why;
   return base;
 }
 function suggestCore(exId, before, n) {
   const ex = S.exercises[exId];
   const h = exHistory(exId, before, true);
   const mk = (w, reps, why, kind) => ({ w, sets: Array.from({ length: n }, (_, i) => ({ w, r: Array.isArray(reps) ? (reps[i] ?? reps[reps.length - 1]) : reps })), why, kind });
-  if (!h.length) return mk(ex.startW || 0, isTime(ex) ? ex.min : ex.min, 'Erste Einheit: wähle ein Gewicht für ' + ex.min + ' bis ' + ex.max + ' saubere Wiederholungen.', 'new');
+  if (!h.length) {
+    const tl = exHistory(exId, before).filter(x => isTestT(x.t)).pop();
+    if (tl && !isTime(ex) && tl.topW > 0) return mk(snapW(ex, tl.topW, 0), ex.min, 'Bisher nur Testwerte (' + fmt(tl.topW, 2) + ' kg). Starte damit und bewerte danach: leicht, passt oder hart.', 'new');
+    return mk(ex.startW || 0, isTime(ex) ? ex.min : ex.min, 'Erste Einheit: wähle ein Gewicht für ' + ex.min + ' bis ' + ex.max + ' saubere Wiederholungen.', 'new');
+  }
   const last = h[h.length - 1], prev = h[h.length - 2];
   if (isTime(ex)) {
     const lastMin = Math.min(...last.sets.map(x => x.r));
@@ -650,6 +648,11 @@ function suggestCore(exId, before, n) {
   }
   const W = last.topW, up = nextW(ex, W, 1), dn = nextW(ex, W, -1);
   const twice = hitMax(last, ex, n) && prev && prev.topW === W && hitMax(prev, ex, n);
+  // Rated "leicht" with every set inside the range: jump two steps, no need to hit the top first.
+  if (last.effort === 1 && last.sets.length && last.sets.every(x => x.r >= ex.min) && up > W) {
+    const up2 = nextW(ex, up, 1);
+    return mk(up2, ex.min, 'Zuletzt leicht. Zwei Stufen hoch auf ' + fmt(up2, 2) + ' kg.', 'up');
+  }
   if (twice && last.effort === 3)
     return mk(W, ex.max, 'Zweimal oben, aber zuletzt hart. Noch einmal festigen, dann ' + fmt(up, 2) + ' kg.', 'confirm');
   if (twice)
@@ -848,8 +851,7 @@ function coachHints() {
   const A = analyze(), out = [];
   const last = A.list[A.list.length - 1];
   const gap = last ? daysBetween(last.start, Date.now()) : 0;
-  if (gap >= 21 && rampInfo().phase >= 3) out.push({ c: 'amber', t: 'Deine letzte Einheit ist ' + gap + ' Tage her. Starte in den Einstellungen den Comeback-Modus, dann fahren die Vorschläge die Gewichte sanft wieder hoch.' });
-  else if (gap >= 6) out.push({ c: 'amber', t: 'Deine letzte Einheit ist ' + gap + ' Tage her. Starte heute mit etwa 90 % der Gewichte und steigere dich wieder rein.' });
+  if (gap >= 6) out.push({ c: 'amber', t: 'Deine letzte Einheit ist ' + gap + ' Tage her. Starte heute mit etwa 90 % der Gewichte und steigere dich wieder rein.' });
   const rec = S.recovery.slice().sort((a, b) => b.t - a.t).slice(0, 3);
   if (rec.length === 3 && rec.every(r => r.score < 60) && daysBetween(rec[0].t, Date.now()) <= 1)
     out.push({ c: 'amber', t: 'Erholung seit drei Tagen unter 60. Ein leichter Tag mit weniger Sätzen schützt deinen Fortschritt.' });
@@ -917,9 +919,8 @@ function deloadInfo() {
   const now = Date.now(), d = S.deload;
   if (d && now < d.end) return { active: true, left: Math.ceil((d.end - now) / DAYMS) };
   if (d && now >= d.end) { S.lastDeloadEnd = d.end; S.deload = null; }
-  if (rampInfo().phase < 3) return { active: false };
   const A = analyze();
-  const since = Math.max(S.lastDeloadEnd || 0, S.ramp && S.ramp.start ? S.ramp.start : 0);
+  const since = S.lastDeloadEnd || 0;
   const trained = A.weekList.filter(w => fromKey(w.k) >= weekStart(since || 0) && w.lifts >= 2 && w.k !== A.nowWk).length;
   const rec = S.recovery.slice().sort((a, b) => b.t - a.t).slice(0, 5);
   const lowRec = rec.length === 5 && daysBetween(rec[0].t, now) <= 1 && sum(rec.map(r => r.score)) / 5 < 60;
@@ -1003,11 +1004,11 @@ const HOWTO = {
     'Nach unten drücken, bis die Arme gestreckt sind. Mit Seil unten die Hände auseinanderziehen.',
     'Langsam zurück, bis die Unterarme etwa waagrecht sind.'],
     tip: 'Die Ellbogen bewegen sich nicht. Wenn die Schultern mitarbeiten, Gewicht runter.' },
-  ote: { setup: 'Untere Rolle in der Mitte (fest montiert, knapp über dem Boden). Seil, Rücken zum Gerät.', steps: [
+  ote: { setup: 'Ein Seitenturm, Rolle auf Stufe 4 (nicht ganz unten), seitlicher Hebel (2:1), Seil. Rücken zum Turm.', steps: [
     'Seil hinter dem Kopf greifen, einen Schritt vom Turm weg, Schrittstellung, Oberkörper leicht vorgelehnt.',
     'Ellbogen zeigen nach vorn und bleiben neben dem Kopf.',
     'Arme nach vorn oben strecken, dann langsam zurück, bis du hinten im Oberarm eine Dehnung spürst.'],
-    tip: 'Diese Variante trifft den langen Trizepskopf, den das Pushdown kaum erreicht. Ohne Seil geht es auch mit der geraden Stange.' },
+    tip: 'Diese Variante trifft den langen Trizepskopf, den das Pushdown kaum erreicht. Der seitliche Hebel gibt dir mehr Seil, dadurch läuft der Stack nicht am Anschlag aus.' },
   lpd: { setup: 'Latzugsitz am Turm, Kniepolster so einstellen, dass die Oberschenkel fest sitzen. Lange Stange.', steps: [
     'Stange etwas breiter als schulterbreit im Obergriff, Brust raus, etwa 15 Grad zurücklehnen.',
     'Schulterblätter nach unten ziehen und die Stange zur oberen Brust ziehen, Ellbogen nach unten und hinten.',
@@ -1158,7 +1159,7 @@ const HOWTO = {
 const HOWUSE = {
   fbp: 'Flachbank, zwei Hanteln', ibp: 'Schrägbank (30 Grad), zwei Hanteln', sdp: 'Bank fast senkrecht, zwei Hanteln', lat: 'Zwei leichte Hanteln',
   dfly: 'Bank auf Decline mit Fußpolster, zwei Hanteln', ifly: 'Schrägbank (30 Grad), zwei Hanteln',
-  tpd: 'Obere Rolle (Mitte), Seil oder gerade Stange', ote: 'Untere Rolle (Mitte), Seil', lpd: 'Latzugsitz, lange Stange', lpdc: 'Latzugsitz, gerade Stange oder V-Griff im Untergriff',
+  tpd: 'Obere Rolle (Mitte), Seil oder gerade Stange', ote: 'Ein Seitenturm, Rolle auf Stufe 4, seitlicher Hebel (2:1), Seil', lpd: 'Latzugsitz, lange Stange', lpdc: 'Latzugsitz, gerade Stange oder V-Griff im Untergriff',
   row: 'Untere Rolle (Mitte), Flachbank als Sitz, V-Griff oder Stange', dbr: 'Flachbank, eine Hantel', sap: 'Beide Türme ganz oben (Stufe 18), zwei Handgelenksmanschetten',
   fp: 'Obere Rolle (Mitte), Seil', rfly: 'Schrägbank (30 bis 45 Grad), zwei leichte Hanteln', ham: 'Zwei Hanteln',
   icurl: 'Schrägbank (45 bis 60 Grad), zwei Hanteln', bss: 'Flachbank, zwei Hanteln', gob: 'Eine Hantel', rdl: 'Zwei Hanteln',
@@ -1172,14 +1173,14 @@ const HOWUSE = {
 const RATIO = { '21': { short: '2:1', label: 'Seitlich 2:1', sub: 'leichter', f: .5 }, '11': { short: '1:1', label: 'Mitte 1:1', sub: 'schwerer', f: 1 } };
 // Cable ratio is fixed by the ATX CPS-600: side towers run 1:1 with both arms and 2:1 with one arm, the middle pulleys always 1:1.
 const RATIO_REC = { cfly: '11', icfly: '11', sap: '11', clat: '21', ccp: '21', pal: '21', srow: '21',
-  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '11', ccr: '11', fp: '11', ote: '11', ccurl: '11', icc: '11', clc: '11' };
+  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '11', ccr: '11', fp: '11', ote: '21', ccurl: '11', icc: '11', clc: '11' };
 // Stations an exercise occupies. A superset is set up once before the first set, so two exercises may not share a station.
 // T2 = both side towers, T1 = one side tower (two T1 exercises fit: one left, one right), O = upper pulley, U = lower pulley,
 // DB = two dumbbells, DB1 = one dumbbell (two DB1 exercises fit: one dumbbell each).
 const STATION = {
   cfly: 'T2', icfly: 'T2', sap: 'T2', clat: 'T1', ccp: 'T1', pal: 'T1', srow: 'T1',
   lpd: 'O', lpdc: 'O', tpd: 'O', fp: 'O', ccr: 'O',
-  row: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U', ote: 'U',
+  row: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U', ote: 'T1',
   fbp: 'DB', ibp: 'DB', sdp: 'DB', lat: 'DB', dfly: 'DB', ifly: 'DB', rfly: 'DB', ham: 'DB', icurl: 'DB', bss: 'DB', rdl: 'DB', calf: 'DB', stp: 'DB',
   gob: 'DB1', dbr: 'DB1', hth: 'DB1',
 };
@@ -1568,7 +1569,7 @@ function vHome() {
   const idle = lastS ? daysBetween(lastS.start, Date.now()) : 0;
   const wk = A.weeks[A.nowWk] || { lifts: 0, cardio: 0, chalDone: false };
   const ch = wk.chal || challengeFor(A.nowWk);
-  const rec = recoveryToday(), hints = coachHints(), R = rampInfo(), DL = deloadInfo();
+  const rec = recoveryToday(), hints = coachHints(), DL = deloadInfo();
   const dDone = A.list.some(s => s.day === 'd' && weekKey(s.start) === A.nowWk);
   const offerD = !S.draft && wk.lifts >= A.target && !dDone;
   const ws = weekStart(Date.now()), today = dayKey(Date.now());
@@ -1589,7 +1590,7 @@ function vHome() {
       <div class="acts"><button class="btn pri grow" data-act="openSess">Weiter trainieren</button></div></div>`;
   } else {
     const est = estMinutes(nxt);
-    const state = DL.active ? `<span style="color:#FFC768">Deload, noch ${DL.left} Tage</span>` : R.phase < 3 ? `<span style="color:#FFC768">Comeback Woche ${R.phase}</span>` : '';
+    const state = DL.active ? `<span style="color:#FFC768">Deload, noch ${DL.left} Tage</span>` : '';
     hero = `<div class="b w2 hero ${HERO_POP ? 'pop' : ''}" style="--dcol:var(--${dm.col})"><div class="letter">${nxt.toUpperCase()}</div>
       <p class="eyebrow">Als Nächstes</p><div class="ttl">${dm.name}</div><p class="sm" style="margin-top:6px;color:rgba(241,241,241,.8)">${dm.focus}</p>
       <div class="meta"><span>${dayEntries(nxt).length} Übungen</span><span>ca. ${est} min</span>${state}</div>
@@ -1660,7 +1661,7 @@ function vHist() {
     body = `<div class="sec panel"><div class="bodymap">${bodyMap(ws, 'front', 250)}${bodyMap(ws, 'back', 250)}</div><p class="mu xs" style="text-align:center;margin-top:8px">Je kräftiger das Grün, desto näher am Wochenziel. Letzte 7 Tage.</p></div>
     <div class="sec list">${MUSCLES.map(m => { const v = ws[m] || 0, [lo, hi] = SET_TARGET[m]; const st = !lo ? '' : v < lo ? '<span class="c-amber">unter Ziel</span>' : v > hi ? '<span class="c-push">viel</span>' : '<span class="c-legs">im Ziel</span>';
       return `<div class="li"><span class="swatch" style="background:${muscleFill(m, ws)}"></span><span class="grow t">${m}</span><span class="mu sm">${v} Sätze${lo ? ', Ziel ' + lo + ' bis ' + hi : ''}</span><span class="sm" style="min-width:64px;text-align:right">${st}</span></div>`; }).join('')}</div>
-    <p class="mu xs" style="margin-top:8px">In den Comeback- und Deload-Wochen liegst du bewusst unter den Zielen.</p>`;
+    <p class="mu xs" style="margin-top:8px">In Deload-Wochen liegst du bewusst unter den Zielen.</p>`;
   }
   return `<h1>Verlauf</h1><div style="margin-top:14px">${seg('hist', [['sess', 'Einheiten'], ['ex', 'Übungen'], ['mus', 'Muskeln'], ['trend', 'Trends']])}</div>${body}`;
 }
@@ -1824,7 +1825,25 @@ function shortName(n) { return n.replace(/ (KH|Kabel)$/, ''); }
 function lastSummary(id, before) {
   const h = exHistory(id, before); if (!h.length) return '';
   const l = h[h.length - 1], ex = S.exercises[id];
-  return 'Letztes Mal ' + relDay(l.t) + (l.ratio && RATIO[l.ratio] ? ' mit ' + RATIO[l.ratio].short : '') + ': ' + l.sets.map(s => isTime(ex) ? s.r + ' s' : fmt(s.w, 2) + '×' + s.r).join(', ') + (l.effort ? ', ' + ['', 'leicht', 'passt', 'hart'][l.effort] : '');
+  return 'Letztes Mal ' + relDay(l.t) + (l.ratio && RATIO[l.ratio] ? ' mit ' + RATIO[l.ratio].short : '') + ': ' + l.sets.map(s => isTime(ex) ? s.r + ' s' : fmt(s.w, 2) + '×' + s.r).join(', ') + (l.effort ? ', ' + ['', 'leicht', 'passt', 'hart'][l.effort] : '') + (isTestT(l.t) ? ' (Testphase)' : '');
+}
+/* Rough reference from the old app data read out of Drive. Different equipment, so only an orientation. */
+const ARCH_SKIP = new Set(['kh', 'kabel', 'einarmig', 'zug', 'mit', 'der', 'die', 'das', 'und']);
+const archTokens = n => String(n || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-zäöüß0-9 ]/g, ' ').split(/\s+/).filter(t => t && !ARCH_SKIP.has(t));
+function earlierBest(id) {
+  const a = S.archive, ex = S.exercises[id]; if (!a || !a.best || !ex) return null;
+  const A = archTokens(ex.name); if (!A.length) return null;
+  let best = null, bs = 0;
+  for (const [name, v] of Object.entries(a.best)) {
+    const B = archTokens(name), common = A.filter(t => B.includes(t)).length, sc = common / Math.max(A.length, B.length);
+    if (sc > bs) { bs = sc; best = { name, ...v }; }
+  }
+  return bs >= .5 ? best : null;
+}
+function earlierLine(id) {
+  const b = earlierBest(id); if (!b || !(b.w > 0)) return '';
+  const ex = S.exercises[id], u = ex && ex.equip === 'KH' ? ' pro Hand' : '';
+  return 'Früher (Richtwert, anderes Gerät): ' + fmt(b.w, 2) + ' kg' + u + ' × ' + b.r + (b.d ? ', ' + b.d : '') + ' (' + esc(b.name) + ')';
 }
 function nextOpen(c) {
   const d = S.draft, g = FX.cards[c]; if (!g) return null;
@@ -1833,9 +1852,17 @@ function nextOpen(c) {
   for (let j = 0; j < rounds; j++) for (const i of g) { const s = d.ex[i].sets[j]; if (s && !s.done) return { i, j }; }
   return null;
 }
+// Tells you when the towers have to be rebuilt after the previous card, so a superset starts fully set up.
+function rebuildNote(c) {
+  const d = S.draft, g = FX.cards[c], p = FX.cards[c - 1]; if (!g || !p) return '';
+  const tw = id => STATION[id] === 'T1' || STATION[id] === 'T2';
+  if (!g.some(i => tw(d.ex[i].id)) || !p.some(i => tw(d.ex[i].id))) return '';
+  const prev = p.map(i => S.exercises[d.ex[i].id]).filter(Boolean).map(x => shortName(x.name)).join(' und ');
+  return `<div class="note amber" style="margin-top:12px"><b>Umbau.</b> Davor lief ${esc(prev)} an den Türmen. Stell die Türme jetzt um, ${g.length > 1 ? 'bau beide Übungen auf und beginn erst dann die Runde.' : 'dann geht es los.'}</div>`;
+}
 function cardHTML(c) {
   const g = FX.cards[c], d = S.draft, nx = nextOpen(c);
-  return `<p class="eyebrow">Übung ${c + 1} von ${FX.cards.length}${g.length > 1 ? ', Supersatz' : ''}</p>${g.map(i => exSection(i, nx, g.length > 1)).join('')}
+  return `<p class="eyebrow">Übung ${c + 1} von ${FX.cards.length}${g.length > 1 ? ', Supersatz' : ''}</p>${rebuildNote(c)}${g.map(i => exSection(i, nx, g.length > 1)).join('')}
   ${g.length > 1 ? '<p class="mu xs" style="margin-top:14px">Im Supersatz wechselst du direkt zwischen beiden Übungen. Die Pause kommt nach jeder Runde.</p>' : ''}`;
 }
 function exSection(i, nx, ss) {
@@ -1851,6 +1878,7 @@ function exSection(i, nx, ss) {
     ${ex.equip === 'Kabel' && !T ? leverHTML(i, e) : ''}
     ${e.why ? `<p class="fx-why ${e.kind || ''}">${esc(e.why)}</p>` : ''}
     <p class="fx-sub">${esc(lastSummary(e.id, before))}</p>
+    ${earlierLine(e.id) ? `<p class="fx-sub">${earlierLine(e.id)}</p>` : ''}
     ${e.note ? `<p class="fx-sub" style="color:var(--tx)">📝 ${esc(e.note)}</p>` : ''}
     ${warm}
     <div class="sets">${e.sets.map((s, j) => setRow(ex, s, i, j, nx)).join('')}</div>
@@ -1860,7 +1888,7 @@ function exSection(i, nx, ss) {
 }
 function leverHTML(i, e) {
   const r = e.ratio, info = r && RATIO[r], rec = RATIO_REC[e.id];
-  if (RATIO_ONLY.has(e.id)) return `<div class="note" style="margin-top:12px"><b>Übersetzung ${RATIO[rec].short}.</b> ${rec === '21' ? 'Einarmig am Turm. Am Griff liegt nur die Hälfte der Zahl vom Stack an.' : 'Am Griff liegt die volle Zahl vom Stack an.'}</div>`;
+  if (RATIO_ONLY.has(e.id)) return `<div class="note" style="margin-top:12px"><b>Übersetzung ${RATIO[rec].short}.</b> ${rec === '21' ? (e.id === 'ote' ? 'Seitlicher Hebel am Turm, Seil mit beiden Händen. Am Griff liegt nur die Hälfte der Zahl vom Stack an.' : 'Einarmig am Turm. Am Griff liegt nur die Hälfte der Zahl vom Stack an.') : 'Am Griff liegt die volle Zahl vom Stack an.'}</div>`;
   return `<div style="margin-top:12px"><p class="xs ${r ? 'mu' : 'c-amber'}" style="font-weight:700">Hebel am Turm${r ? '' : ': bitte wählen'}</p>
     <div class="effort" style="margin-top:6px">${Object.entries(RATIO).map(([k, v]) => `<button data-act="ratio" data-i="${i}" data-v="${k}" class="${r === k ? 'on' : ''}" style="padding:10px 6px">${v.label}<br><span style="font-weight:500;font-size:12px">${v.sub}${rec === k ? ', empfohlen' : ''}</span></button>`).join('')}</div>
     ${info ? `<p class="mu xs" style="margin-top:6px">${info.f === 1 ? 'Am Griff liegt die volle Zahl vom Stack an.' : 'Am Griff liegt nur die Hälfte der Zahl vom Stack an.'}</p>` : ''}</div>`;
@@ -2092,7 +2120,7 @@ function proteinSheet() {
 
 /* ===================== Settings ===================== */
 function settingsView() {
-  const st = S.settings, c = cycleState(), R = rampInfo(), DL = deloadInfo();
+  const st = S.settings, c = cycleState(), DL = deloadInfo();
   overlay(`
   <div class="row"><button class="iconbtn" data-act="closeOver" aria-label="Zurück">${icon('back')}</button><h1 class="grow" style="font-size:26px">Einstellungen</h1></div>
   <div class="sec"><h2>Allgemein</h2><div class="panel">
@@ -2110,10 +2138,14 @@ function settingsView() {
     <label class="lb" style="margin-top:0">Kurzhantel-Gewichte (kg, mit Leerzeichen getrennt)</label><input class="f" id="dbW" value="${esc((st.dbW || []).map(v => String(v).replace('.', ',')).join(' '))}">
     <div class="grid2"><div><label class="lb">Kabel Schrittweite</label><input class="f" data-set="cableStep" data-num="1" inputmode="decimal" value="${String(st.cableStep).replace('.', ',')}"></div><div><label class="lb">Kabel maximal</label><input class="f" data-set="cableMax" data-num="1" inputmode="decimal" value="${st.cableMax}"></div></div>
     <button class="btn ghost wide" style="margin-top:12px" data-act="saveDb">Gewichte speichern</button></div></div>
-  <div class="sec"><h2>Comeback und Deload</h2><div class="panel">
-    <p class="sm">${R.phase < 3 ? '<b>Comeback aktiv</b>, Woche ' + R.phase + ', noch ' + R.left + ' Einheiten in dieser Phase.' : DL.active ? '<b>Deload aktiv</b>, noch ' + DL.left + ' Tage.' : 'Normales Training' + (DL.weeksIn != null ? ', seit ' + DL.weeksIn + ' Wochen ohne Pause.' : '.')}</p>
-    <p class="mu xs" style="margin-top:6px">Comeback: drei Einheiten mit 2 Sätzen bei etwa 70 %, drei mit vollen Sätzen bei etwa 85 %. Deload: eine Woche mit halben Sätzen bei etwa 90 %, wird nach 7 Trainingswochen oder bei niedriger Erholung vorgeschlagen.</p>
-    <div class="grid2" style="margin-top:12px"><button class="btn ghost" data-act="rampStart">${R.phase < 3 ? 'Comeback neu' : 'Comeback starten'}</button>${R.phase < 3 ? '<button class="btn ghost" data-act="rampEnd">Comeback beenden</button>' : DL.active ? '<button class="btn ghost" data-act="deloadEnd">Deload beenden</button>' : '<button class="btn ghost" data-act="deloadStart">Deload jetzt</button>'}</div></div></div>
+  <div class="sec"><h2>Deload</h2><div class="panel">
+    <p class="sm">${DL.active ? '<b>Deload aktiv</b>, noch ' + DL.left + ' Tage.' : 'Normales Training' + (DL.weeksIn != null ? ', seit ' + DL.weeksIn + ' Wochen ohne Pause.' : '.')}</p>
+    <p class="mu xs" style="margin-top:6px">Deload: eine Woche mit halben Sätzen bei etwa 90 %, wird nach 5 Trainingswochen oder bei niedriger Erholung vorgeschlagen.</p>
+    <div class="grid2" style="margin-top:12px">${DL.active ? '<button class="btn ghost" data-act="deloadEnd">Deload beenden</button>' : '<button class="btn ghost" data-act="deloadStart">Deload jetzt</button>'}</div></div></div>
+  <div class="sec"><h2>Testphase</h2><div class="panel">
+    <p class="sm">${num(st.testUntil) > 0 ? 'Einheiten bis ' + fmtDate(st.testUntil, true) + ' zählen als Testphase.' : 'Keine Testphase aktiv, alle Einheiten zählen für die Vorschläge.'}</p>
+    <p class="mu xs" style="margin-top:6px">Testeinheiten bleiben im Verlauf, aber die Vorschläge und die Steigerung rechnen nicht damit. Ein Testgewicht dient nur als Startpunkt, bis du zum ersten Mal richtig bewertet hast.</p>
+    <div class="grid2" style="margin-top:12px"><button class="btn ghost" data-act="testNow">Testphase bis jetzt</button><button class="btn ghost" data-act="testOff">Testphase aufheben</button></div></div></div>
   <div class="sec"><h2>Trainingstage</h2><p class="mu sm" style="margin-bottom:8px">Tippe auf die Satzzahl, um sie zu ändern. Gleiche Supersatz-Markierung verbindet zwei Übungen.</p>
     ${PLAN_DAYS.map(k => `<div class="panel" style="margin-top:10px"><div class="row between"><div><h3 class="c-${DAYMETA[k].col}">${DAYMETA[k].name}</h3><p class="mu xs">${DAYMETA[k].focus}</p></div><button class="chip" data-act="dayAdd" data-day="${k}">+ Übung</button></div>
       <div style="margin-top:6px">${(S.days[k] || []).map((x, j) => { const e = S.exercises[x.id], id = x.id; if (!e) return ''; return `<div class="li" style="padding:8px 0;gap:6px"><button class="chip" data-act="daySets" data-day="${k}" data-j="${j}" aria-label="Sätze ändern">${x.sets}×</button><button class="grow" style="text-align:left" data-act="editEx" data-id="${id}"><span class="t sm">${esc(e.name)}</span><br><span class="mu xs">${e.min}-${e.max}${e.kind === 't' ? ' s' : ' Wdh.'}, ${e.rest} s${x.ss ? ', Supersatz' : ''}</span></button>
@@ -2127,6 +2159,8 @@ function settingsView() {
     <label class="lb">OAuth Client-ID</label><input class="f" data-set="driveClientId" value="${esc(st.driveClientId)}" placeholder="…apps.googleusercontent.com">
     <button class="btn pri wide" style="margin-top:12px" data-act="syncNow">${icon('sync').replace('<svg', '<svg width="18" height="18"')} Jetzt synchronisieren</button>
     <button class="li" data-act="toggle" data-k="autoSync" style="margin-top:6px"><span class="grow">Automatisch hochladen</span><span class="mu">${st.autoSync ? 'an' : 'aus'}</span></button>
+    <button class="btn ghost wide" style="margin-top:10px" data-act="archList">Altdaten im App-Ordner ansehen</button>
+    ${S.archive ? `<p class="mu xs" style="margin-top:8px">Altdaten aus ${esc(S.archive.src)} gelesen, ${Object.keys(S.archive.best || {}).length} Übungen als Richtwert hinterlegt.</p><button class="btn ghost wide" style="margin-top:6px" data-act="archClear">Altdaten entfernen</button>` : ''}
     <p class="mu xs" id="syncInfo">${st.lastSync ? 'Zuletzt synchronisiert ' + relDay(st.lastSync) + ' um ' + fmtTime(st.lastSync) : 'Noch nie synchronisiert.'}${st.lastDriveBackup ? ' Letztes Drive-Backup: ' + fmtDate(fromKey(st.lastDriveBackup), true) + '.' : ''}</p></div></div>
   <div class="sec"><h2>Daten</h2><div class="panel">
     <div class="grid2"><button class="btn ghost" data-act="exportJson">Backup exportieren</button><button class="btn ghost" data-act="importJson">Backup laden</button></div>
@@ -2635,8 +2669,10 @@ const ACT = {
   askReset: () => confirmSheet('Wirklich alle Daten auf diesem Gerät löschen? Exportiere vorher ein Backup.', 'Alles löschen', 'reset', {}, true),
   reset: () => { const keep = S.settings.driveClientId; S = defaultState(); S.settings.driveClientId = keep; _Astamp = -1; save(); closeSheet(); closeOverlay(); toast('Zurückgesetzt'); },
   daySets: el => { const x = S.days[el.dataset.day][+el.dataset.j]; x.sets = x.sets >= 5 ? 1 : x.sets + 1; save(); settingsView(); },
-  rampStart: () => { S.ramp = { start: Date.now() }; save(); settingsView(); toast('Comeback-Modus gestartet'); },
-  rampEnd: () => { S.ramp = { start: 0 }; save(); settingsView(); toast('Comeback-Modus beendet'); },
+  archList: () => archList(), archRead: el => archRead(el.dataset.id), archRaw: el => archRaw(el.dataset.id),
+  archClear: () => { S.archive = null; save(); settingsView(); toast('Altdaten entfernt'); },
+  testNow: () => { S.settings.testUntil = Date.now(); save(); settingsView(); toast('Testphase bis jetzt'); },
+  testOff: () => { S.settings.testUntil = 0; save(); settingsView(); toast('Testphase aufgehoben'); },
   toggle: el => { const k = el.dataset.k; S.settings[k] = !S.settings[k]; save(); settingsView(); },
   dayAdd: el => { const day = el.dataset.day; const by = Object.values(S.exercises).filter(e => !S.days[day].some(x => x.id === e.id)); sheet(`<h2>Übung zu ${DAYMETA[day].name}</h2><div class="list" style="margin-top:12px">${by.map(e => `<button class="li" data-act="pickEx" data-mode="day" data-day="${day}" data-id="${e.id}"><span class="grow">${esc(e.name)}</span><span class="mu sm">${e.muscle}</span></button>`).join('')}</div><button class="btn ghost wide" style="margin-top:16px" data-act="newEx" data-mode="day" data-day="${day}">Neue Übung anlegen</button>`); },
   dayMove: el => { const a = S.days[el.dataset.day], j = +el.dataset.j, k = j + (+el.dataset.d); if (k < 0 || k >= a.length) return; [a[j], a[k]] = [a[k], a[j]]; save(); settingsView(); },
@@ -2680,12 +2716,12 @@ function coachFacts() {
     });
   }
   const rec = S.recovery.slice().sort((a, b) => b.t - a.t).slice(0, 7).map(r => ({ tag: dayKey(r.t), score: r.score, hrv: r.hrv || null, schlaf: r.sleep || null }));
-  const tr = bodyTrend(), DL = deloadInfo(), R = rampInfo(), last = A.list[A.list.length - 1];
+  const tr = bodyTrend(), DL = deloadInfo(), last = A.list[A.list.length - 1];
   return {
     ziel: 'Fettabbau bei Kraftzuwachs, Zielgewicht ' + S.settings.goalW + ' kg', gewicht7d: A.avg7 ? round(A.avg7, 1) : null,
     gewichtTrendKgProWoche: tr ? round(tr.perWeek, 2) : null, tageSeitLetzterEinheit: last ? daysBetween(last.start, Date.now()) : null,
     naechsterTag: DAYMETA[nxt].name + ', ' + DAYMETA[nxt].focus, uebungen: lifts, erholung: rec, saetzeProMuskel7Tage: weeklySets(7),
-    deload: { aktiv: !!DL.active, empfohlen: !!DL.recommend, trainingswochenSeitDeload: DL.weeksIn || 0 }, comebackPhase: R.phase,
+    deload: { aktiv: !!DL.active, empfohlen: !!DL.recommend, trainingswochenSeitDeload: DL.weeksIn || 0 },
   };
 }
 const COACH_SYS = 'Du bist ein erfahrener, nüchterner Krafttrainer. Der Nutzer trainiert zu Hause (Kurzhanteln 4 bis 36 kg, Kabelzug, Bank, Laufband) im Push-Pull-Legs-Rhythmus, will Fett verlieren und dabei stark bleiben. ' +
@@ -2955,6 +2991,63 @@ function updateBadge() {
     const A = analyze(), today = dayKey(Date.now()), trainedToday = A.list.some(s => dayKey(s.start) === today), wk = A.weeks[A.nowWk] || { lifts: 0 };
     if (!trainedToday && wk.lifts < A.target) navigator.setAppBadge(1); else navigator.clearAppBadge();
   } catch (e) { }
+}
+/* ===================== Old data reader (Drive app folder, read only) ===================== */
+const ARCH = { files: [] };
+function archBest(j) {
+  const exs = j && j.exercises;
+  const nameOf = id => Array.isArray(exs) ? ((exs.find(q => q && q.id === id) || {}).name || id) : ((exs && exs[id] && exs[id].name) || id);
+  const out = {}, seen = {}; let sessions = 0;
+  for (const s of (j && Array.isArray(j.sessions) ? j.sessions : [])) {
+    const t = s.start || (s.date ? Date.parse(s.date) : 0), ents = s.ex || s.entries || s.exercises || [];
+    if (!Array.isArray(ents)) continue;
+    let any = false;
+    ents.forEach(e => {
+      const id = e && (e.id || e.exerciseId || e.exId); if (!id) return;
+      for (const x of (Array.isArray(e.sets) ? e.sets : [])) {
+        if (x.done === false) continue;
+        const w = num(x.w ?? x.kg), r = num(x.r ?? x.reps); if (!(w > 0) || !(r > 0)) continue;
+        const name = nameOf(id), e1 = w * (1 + Math.min(r, 20) / 30);
+        (seen[name] = seen[name] || new Set()).add(sessions);
+        if (!out[name] || e1 > out[name].e1 + 1e-9) out[name] = { w, r, e1: round(e1, 1), d: t ? fmtDate(t, true) : '' };
+        any = true;
+      }
+    });
+    if (any) sessions++;
+  }
+  for (const k of Object.keys(out)) { out[k].n = seen[k].size; delete out[k].e1; }
+  return { best: out, sessions };
+}
+async function archList() {
+  try {
+    toast('Verbinde mit Drive …');
+    await Sync.auth(true);
+    const u = 'https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&pageSize=100&orderBy=' + encodeURIComponent('modifiedTime desc') + '&fields=' + encodeURIComponent('files(id,name,modifiedTime,size)');
+    ARCH.files = (await (await Sync.api(u)).json()).files || [];
+    const rows = ARCH.files.map(f => `<div class="li" style="padding:10px 0;gap:8px"><div class="grow"><span class="t sm">${esc(f.name)}</span><br><span class="mu xs">${fmtDate(Date.parse(f.modifiedTime), true)}, ${Math.max(1, Math.round((+f.size || 0) / 1024))} KB</span></div><button class="chip" data-act="archRead" data-id="${esc(f.id)}">Auswerten</button><button class="chip" data-act="archRaw" data-id="${esc(f.id)}">Datei laden</button></div>`).join('');
+    sheet(`<p class="eyebrow">Drive, App-Ordner</p><h2 style="font-size:24px;margin-top:4px">Gefundene Dateien</h2>
+      <p class="mu sm" style="margin-top:6px">Nur lesen, nichts wird verändert oder überschrieben. Alte Stände heißen oft murmel-data.json.</p>
+      <div style="margin-top:10px">${rows || '<p class="mu sm">Der App-Ordner ist leer.</p>'}</div>`);
+  } catch (e) { toast((e && e.message) || 'Drive nicht erreichbar'); }
+}
+async function archFetch(id) { await Sync.auth(true); return (await Sync.api('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(id) + '?alt=media')).json(); }
+async function archRead(id) {
+  try {
+    toast('Lese Datei …');
+    const j = await archFetch(id), f = ARCH.files.find(x => x.id === id) || {}, r = archBest(j), names = Object.keys(r.best).sort((a, b) => a.localeCompare(b, 'de'));
+    if (!names.length) return sheet(`<p class="eyebrow">${esc(f.name || 'Datei')}</p><h2 style="font-size:24px;margin-top:4px">Keine Trainingswerte erkannt</h2><p class="mu sm" style="margin-top:6px">Die Datei hat ein anderes Format. Lade sie mit "Datei laden" herunter, dann kann Claude sie lesen.</p>`);
+    S.archive = { src: f.name || id, t: Date.now(), best: r.best, sessions: r.sessions }; save();
+    sheet(`<p class="eyebrow">${esc(f.name || 'Datei')}</p><h2 style="font-size:24px;margin-top:4px">Deine alten Bestwerte</h2>
+      <p class="mu sm" style="margin-top:6px">${r.sessions} Einheiten, ${names.length} Übungen. Gespeichert als Richtwert, bei passenden Übungen steht jetzt eine Zeile "Früher" unter "Letztes Mal".</p>
+      <div style="margin-top:10px">${names.map(n => { const v = r.best[n]; return `<div class="li" style="padding:8px 0"><span class="grow t sm">${esc(n)}</span><span class="mu sm">${fmt(v.w, 2)} kg × ${v.r}${v.d ? ', ' + esc(v.d) : ''}</span></div>`; }).join('')}</div>`);
+  } catch (e) { toast((e && e.message) || 'Lesen fehlgeschlagen'); }
+}
+async function archRaw(id) {
+  try {
+    const j = await archFetch(id), f = ARCH.files.find(x => x.id === id) || {};
+    const blob = new Blob([JSON.stringify(j)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'drive-' + (f.name || id); a.click();
+  } catch (e) { toast((e && e.message) || 'Laden fehlgeschlagen'); }
 }
 function upgradeSettings() {
   const url = location.origin + location.pathname + '#rec=SCORE&hrv=HRV&sleep=SCHLAF';
