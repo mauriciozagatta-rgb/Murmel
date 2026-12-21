@@ -254,6 +254,7 @@ details.fold>div{padding-bottom:22px}
 .figcap{color:var(--tx);font-weight:600;font-size:15px;min-height:22px}
 .figbtn{display:flex;gap:6px;margin:8px 0}.figbtn button{flex:1;min-height:42px;border-radius:10px;background:var(--s2);font-weight:600;font-size:14px}.figbtn button.on{background:var(--day);color:var(--ink)}
 .stepset{display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--s2);border-radius:var(--r2)}.stepset .chip{min-width:44px;justify-content:center;font-size:18px}
+.coll{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 6px;margin-top:14px}.coll button{display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:600;line-height:1.3}.coll .marble{display:block;width:68px;height:68px;margin-bottom:6px}.coll .xs{font-size:11px;font-weight:500}
 </style>
 </head>
 <body>
@@ -271,7 +272,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '8.1';
+const VERSION = '8.2';
 const PLAN_VERSION = 9;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -406,7 +407,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 10, loopFrom: 0, planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 11, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     settings: {
       name: 'Mauricio', goalW: 85, goalDate: '2027-04-30', model: 'claude-opus-5-6', driveCopy: true, lastCopy: 0, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
@@ -496,6 +497,8 @@ const MIGRATIONS = [
     if (s.draft && s.draft.ex) s.draft.ex.forEach(e => { if (RATIO_REC[e.id]) e.ratio = RATIO_REC[e.id]; });
     s.planV = 9; s.schema = 10;
   },
+  // 10 -> 11: run with bosses, duel, patterns and collection, starting with the current week.
+  s => { s.game = null; s.schema = 11; },
 ];
 // A superset needs one setup for the whole round. Pairs that share a station or need a rebuild become single exercises.
 function sanitizeSupersets(days) {
@@ -516,6 +519,7 @@ function migrate(s) {
   for (const k of Object.keys(base.days)) if (!Array.isArray(s.days[k])) s.days[k] = base.days[k];
   for (const k of Object.keys(s.days)) s.days[k] = s.days[k].map(x => typeof x === 'string' ? { id: x, sets: (s.exercises[x] || {}).sets || 3 } : x);
   sanitizeSupersets(s.days);
+  if (!s.game || !s.game.from) { s.game = newGame(Date.now(), s.settings.goalDate); const w = (s.body || []).slice().sort((a, b) => a.t - b.t).slice(-5); if (w.length) s.game.w0 = round(sum(w.map(x => x.w)) / w.length, 1); }
   return s;
 }
 
@@ -735,7 +739,7 @@ function analyze() {
   const best = {}, base = {}, lastTop = {}, tierNow = {}, series = {}, sess = [];
   let totalPrs = 0;
   for (const s of list) {
-    let prs = 0, progs = 0, old = 0, vol = 0, setsDone = 0, setsPlanned = 0; const prList = [];
+    let prs = 0, progs = 0, old = 0, vol = 0, rv = 0, setsDone = 0, setsPlanned = 0; const prList = [];
     for (const e of s.ex) {
       const d = exs[e.id]; if (!d) continue;
       setsPlanned += (e.sets || []).length;
@@ -744,7 +748,7 @@ function analyze() {
       (series[e.id] = series[e.id] || []).push({ t: s.start, e1: h.e1, topW: h.topW, vol: h.vol, sid: s.id });
       if (base[e.id] === undefined) { base[e.id] = h.e1; best[e.id] = h.e1; tierNow[e.id] = 0; }
       else {
-        if (h.e1 > best[e.id] + 1e-9) { prs++; prList.push(e.id); best[e.id] = h.e1; }
+        if (h.e1 > best[e.id] + 1e-9) { rv += sum(h.sets.filter(x => e1rm(x.w, x.r, d) > best[e.id] + 1e-9).map(x => x.w * x.r)); prs++; prList.push(e.id); best[e.id] = h.e1; }
         if (!isTime(d) && lastTop[e.id] !== undefined && h.topW > lastTop[e.id]) progs++;
         const t = oldTier(base[e.id] > 0 ? best[e.id] / base[e.id] - 1 : 0);
         if (t > tierNow[e.id]) { if (s.start < cut) old += (t - tierNow[e.id]) * 30; tierNow[e.id] = t; }
@@ -752,15 +756,15 @@ function analyze() {
       lastTop[e.id] = h.topW;
     }
     totalPrs += prs;
-    sess.push({ s, prs, progs, vol, setsDone, setsPlanned, prList, complete: setsDone >= setsPlanned && setsPlanned > 0, glanz: 40 + Math.min(50, setsDone * 2) + progs * 10 + prs * 25 + old });
+    sess.push({ s, prs, progs, vol, rv, setsDone, setsPlanned, prList, complete: setsDone >= setsPlanned && setsPlanned > 0, glanz: 40 + Math.min(50, setsDone * 2) + progs * 10 + prs * 25 + old });
   }
   const target = S.settings.weeklyTarget, cTarget = S.settings.cardioTarget, weeks = {};
   const W = k => weeks[k] || (weeks[k] = { k, lifts: 0, cardio: 0, vol: 0, prs: 0, progs: 0, allComplete: true, glanz: 0, sessGlanz: 0 });
-  for (const x of sess) { const w = W(weekKey(x.s.start)); w.lifts++; w.vol += x.vol; w.prs += x.prs; w.progs += x.progs; w.sessGlanz += x.glanz; if (w.lifts === target) w.metAt = x.s.end; if (!x.complete) w.allComplete = false; }
+  for (const x of sess) { const w = W(weekKey(x.s.start)); w.lifts++; w.vol += x.vol; w.prs += x.prs; w.progs += x.progs; w.sessGlanz += x.glanz; if (w.lifts === target) { w.metAt = x.s.end; w.metId = x.s.id; } if (!x.complete) w.allComplete = false; }
   for (const c of S.cardio) W(weekKey(c.t)).cardio++;
   const nowWk = weekKey(Date.now());
   const firstT = Math.min(list.length ? list[0].start : Infinity, S.cardio.length ? Math.min(...S.cardio.map(c => c.t)) : Infinity);
-  let streak = 0, bestStreak = 0; const jokerUsed = {}, weekList = [], events = [];
+  let streak = 0, bestStreak = 0, scratch = 0, run = 0; const gf = S.game ? S.game.from : Infinity, jokerUsed = {}, weekList = [], events = [];
   if (isFinite(firstT)) {
     for (let t = weekStart(firstT); t <= weekStart(Date.now()); t = weekStart(t + 8 * DAYMS)) {
       const k = dayKey(t), w = W(k), prevK = dayKey(weekStart(t - 3 * DAYMS)), cur = k === nowWk, met = w.lifts >= target;
@@ -768,8 +772,12 @@ function analyze() {
       if (met) { streak++; w.bonus = Math.round(100 * streakMult(streak)); w.glanz += w.bonus; }
       else if (!cur) {
         const mk = k.slice(0, 7);
-        if (!jokerUsed[mk] && streak > 0) { jokerUsed[mk] = k; w.status = 'joker'; } else streak = 0;
+        if (weekPaused(t)) w.status = 'pause';
+        else if (!jokerUsed[mk] && (streak > 0 || t >= gf)) { jokerUsed[mk] = k; w.status = 'joker'; }
+        else { streak = 0; if (t >= gf) scratch = Math.min(3, scratch + 1); }
       }
+      // two full weeks in a row polish the scratches away
+      if (met) { if (++run >= 2) scratch = 0; } else if (!cur && w.status !== 'pause') run = 0;
       bestStreak = Math.max(bestStreak, streak);
       w.glanz += Math.min(w.cardio, cTarget) * 15 + (w.cardio >= cTarget ? 25 : 0);
       if (t < cut && OLD_TASKS[isoWeekNo(t) % OLD_TASKS.length](w, weeks[prevK], target)) w.glanz += 75;
@@ -782,7 +790,7 @@ function analyze() {
   sess.forEach(x => events.push({ t: x.s.end || x.s.start, g: x.glanz, x }));
   events.sort((a, b) => a.t - b.t);
   for (const ev of events) {
-    if (ev.x) marbles[marbles.length - 1].veins.push({ id: ev.x.s.id, day: ev.x.s.day, n: ev.x.setsDone });
+    if (ev.x) marbles[marbles.length - 1].veins.push({ id: ev.x.s.id, day: ev.x.s.day, n: ev.x.setsDone, pr: ev.x.prs > 0 });
     acc += ev.g; const r = Math.min(rank.i, rankFor(acc).i);
     while (r > marbles[marbles.length - 1].i) { const m = marbles[marbles.length - 1]; m.to = ev.t; marbles.push({ i: m.i + 1, from: Math.min(ev.t, Date.now()), veins: [] }); }
   }
@@ -790,6 +798,13 @@ function analyze() {
   const startW = body.length ? body[0].w : null, curW = body.length ? body[body.length - 1].w : null;
   const avg7 = body.length ? (() => { const c = body[body.length - 1].t - 6 * DAYMS, xs = body.filter(b => b.t >= c).map(b => b.w); return sum(xs) / xs.length; })() : null;
   _A = { list, sess, weeks, weekList, streak, bestStreak, jokerThisMonth: !jokerUsed[dayKey(Date.now()).slice(0, 7)], glanz, rank, marbles, marble: marbles[marbles.length - 1], series, best, base, totalPrs, cyc: cycleState(list), body, avg7, curW, startW, nowWk, target };
+  _A.scratch = scratch;
+  _A.game = gameState(_A);
+  // patterns: rings for full weeks, stars for full rounds, a mark for each beaten boss
+  const G = _A.game, own = sid => marbles.find(m => m.veins.some(v => v.id === sid));
+  for (const m of marbles) { m.rings = 0; m.stars = []; m.marks = []; }
+  for (const w of weekList) if (w.status === 'met') { const m = own(w.metId); if (m) m.rings++; }
+  if (G) { for (const sid of Object.keys(G.cycles)) { const m = own(sid); if (m) m.stars.push(sid); } for (const b of G.bosses) if (b.sid) { const m = own(b.sid); if (m) m.marks.push(b.id); } }
   _Astamp = S.updatedAt;
   return _A;
 }
@@ -1333,7 +1348,11 @@ function veinPath(v, k) {
 function marbleSVG(ri, o = {}) {
   const r = RANKS[clamp(ri, 0, RANKS.length - 1)], [m, hi, lo] = r.c, id = 'm' + (++MID);
   const all = o.veins || [], veins = all.slice(-26), off = all.length - veins.length;
-  const paths = veins.map((v, k) => `<path d="${veinPath(v, k + off)}" fill="none" stroke="${lo}" stroke-width="${(7 + clamp(v.n || 0, 0, 24) / 4).toFixed(1)}" opacity="${o.fresh && k === veins.length - 1 ? 0 : .55}"/><path d="${veinPath(v, k + off)}" fill="none" stroke="var(--${(DAYMETA[v.day] || { col: 'dd' }).col})" stroke-width="${(4 + clamp(v.n || 0, 0, 24) / 4).toFixed(1)}" stroke-linecap="round" opacity=".88"${o.fresh && k === veins.length - 1 ? ' class="newvein"' : ''}/>`).join('');
+  const paths = veins.map((v, k) => `<path d="${veinPath(v, k + off)}" fill="none" stroke="${lo}" stroke-width="${(7 + clamp(v.n || 0, 0, 24) / 4).toFixed(1)}" opacity="${o.fresh && k === veins.length - 1 ? 0 : .55}"/><path d="${veinPath(v, k + off)}" fill="none" stroke="var(--${(DAYMETA[v.day] || { col: 'dd' }).col})" stroke-width="${(4 + clamp(v.n || 0, 0, 24) / 4).toFixed(1)}" stroke-linecap="round" opacity=".88"${o.fresh && k === veins.length - 1 ? ' class="newvein"' : ''}/>${v.pr ? `<path d="${veinPath(v, k + off)}" fill="none" stroke="#FFD25E" stroke-width="2.2"${o.fresh && k === veins.length - 1 ? ' class="newvein"' : ''}/>` : ''}`).join('');
+  const P = o.m || {}, rings = Array.from({ length: Math.min(P.rings || 0, 6) }, (_, q) => `<ellipse cx="100" cy="100" rx="${15 + q * 14}" ry="96" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.8"/>`).join('');
+  const stars = (P.stars || []).slice(-8).map(id => { const a = hash01(id, 5) * 6.28, d = 26 + hash01(id, 6) * 50; return `<path transform="translate(${(100 + Math.cos(a) * d).toFixed(1)} ${(100 + Math.sin(a) * d).toFixed(1)}) scale(1.15)" d="M0-8L2.2-2.4L8-2L3.5 1.9L5 7.6L0 4.4L-5 7.6L-3.5 1.9L-8-2L-2.2-2.4Z" fill="#FFF6D8" stroke="${lo}" stroke-width="1.2"/>`; }).join('');
+  const marks = (P.marks || []).slice(-5).map((id, q) => { const a = -.7 + q * .95, x = 100 + Math.cos(a) * 58, y = 100 + Math.sin(a) * 58; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="${lo}" stroke="#FFD25E" stroke-width="2"/>${emblem(id, '#FFD25E', lo, x, y, .21)}`; }).join('');
+  const scr = ['M52 118L84 96L96 104L132 72L140 76', 'M70 150L104 134L112 140L150 122', 'M108 46L128 62L126 70L156 96'].slice(0, o.scratch || 0).map(p => `<path d="${p}" fill="none" stroke="${lo}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.8" transform="translate(1.4 2)"/>`).join('');
   const k = o.pct == null ? 1 : .7 + .3 * o.pct, tr = `translate(${(100 - 100 * k).toFixed(2)} ${(100 - 100 * k).toFixed(2)}) scale(${k.toFixed(3)})`;
   const specks = ri >= 9 ? Array.from({ length: 16 }, (_, q) => { const a = q * 2.4, d = 18 + (q * 37 % 66); return `<circle cx="${(100 + Math.cos(a) * d).toFixed(1)}" cy="${(100 + Math.sin(a) * d).toFixed(1)}" r="${q % 3 ? 1.1 : 1.9}" fill="#FFF6D8"/>`; }).join('') : '';
   const deco = o.deco === 'crown' ? '<path d="M64 20l12 15 24-24 24 24 12-15v27H64z" fill="var(--amber)"/>' : o.deco === 'heart' ? '<path transform="translate(158 30) scale(1.3)" d="M0 8C-8 0-18 6-12 15L0 26 12 15C18 6 8 0 0 8z" fill="var(--dc)"/>' : '';
@@ -1343,8 +1362,8 @@ function marbleSVG(ri, o = {}) {
    <clipPath id="${id}c"><circle cx="100" cy="100" r="96"/></clipPath></defs>
   ${o.pct != null && !o.plain ? '<circle cx="100" cy="100" r="98" fill="none" stroke="var(--s3)" stroke-width="1.5" stroke-dasharray="2 6" stroke-linecap="round"/>' : ''}
   <g transform="${tr}"><circle cx="100" cy="100" r="96" fill="url(#${id}g)"/>
-  <g clip-path="url(#${id}c)"><g class="veins" transform="rotate(${o.rot != null ? o.rot : -24} 100 100)">${paths}${specks}</g></g>
-  <circle cx="100" cy="100" r="96" fill="url(#${id}s)"/>
+  <g clip-path="url(#${id}c)"><g class="veins" transform="rotate(${o.rot != null ? o.rot : -24} 100 100)">${paths}${rings}${specks}${stars}</g></g>
+  <circle cx="100" cy="100" r="96" fill="url(#${id}s)"/>${marks}${scr}
   <path d="M47 71C54 49 73 36 95 35" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="7" stroke-linecap="round"/><circle cx="42" cy="88" r="3.6" fill="#fff" opacity=".8"/>${deco}</g></svg>`;
 }
 // The big marble can be rolled with a finger.
@@ -1420,6 +1439,197 @@ function spark(pts) {
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+/* ===================== Run, boss, duel, patterns, collection ===================== */
+// Everything here is computed from the sessions, so editing or deleting a session keeps it consistent.
+const BOSSES = [['minotaur', 'Minotaurus'], ['zyklop', 'Zyklop'], ['hydra', 'Hydra'], ['kerberos', 'Kerberos'], ['kronos', 'Kronos']];
+const SECTION = 12, SURPRISE = .16, PITY = 7, ASC_GOAL = .15;
+const MYTHS = [
+  { id: 'zeus', n: 'Zeus', lift: 'sdp', c: ['#4E6FAE', '#C9DCFF', '#16244A'], e: '#FFE08A' }, { id: 'poseidon', n: 'Poseidon', lift: 'row', c: ['#1F8A99', '#A9ECEB', '#073844'], e: '#E9FBF6' },
+  { id: 'hades', n: 'Hades', lift: 'rdl', c: ['#5A3A78', '#C7A3E4', '#1D0D2E'], e: '#7FE3D0' }, { id: 'athene', n: 'Athene', lift: 'fbp', c: ['#8C8F5A', '#E6E6B8', '#34361A'], e: '#2B2D16' },
+  { id: 'medusa', n: 'Medusa', lift: 'lpd', c: ['#5F9152', '#CBEAB6', '#1C3A1B'], e: '#F2E6A8' }, { id: 'anubis', n: 'Anubis', lift: 'bss', c: ['#C09A3E', '#FFE7A8', '#5B3F0B'], e: '#17130C' },
+  { id: 'ra', n: 'Ra', lift: 'gob', c: ['#D2692B', '#FFD09A', '#6A2408'], e: '#FFF1C2' }, { id: 'artemis', n: 'Artemis', lift: 'srow', c: ['#7A8CA6', '#E4ECF7', '#27344A'], e: '#FFFFFF' },
+];
+// from and to as [month, day]. A period can run over New Year.
+const SEASONS = [
+  { id: 'winter', n: 'Winter', from: [12, 1], to: [1, 6], k: 'n', goal: 5, c: ['#5E9CC9', '#E9F6FF', '#1D3F63'], e: '#FFFFFF' }, { id: 'neujahr', n: 'Neujahr', from: [1, 1], to: [1, 17], k: 'n', goal: 5, c: ['#26305E', '#8B9BE0', '#090D24'], e: '#FFD76A' },
+  { id: 'fasching', n: 'Fasching', from: [2, 1], to: [2, 28], k: 'pr', goal: 4, c: ['#B2478C', '#FFC0E6', '#4B1038'], e: '#FFE27A' }, { id: 'fruehling', n: 'Frühling', from: [3, 20], to: [4, 30], k: 'n', goal: 14, c: ['#86B65A', '#E9FAC9', '#345A1C'], e: '#FFE6F1' },
+  { id: 'maibaum', n: 'Maibaum', from: [5, 1], to: [5, 31], k: 'w', goal: 3, c: ['#4C8FD0', '#DDF0FF', '#163D66'], e: '#FFFFFF' }, { id: 'sommer', n: 'Sommer', from: [6, 21], to: [8, 31], k: 'n', goal: 24, c: ['#E9A53A', '#FFF0B8', '#8A4A0A'], e: '#FFFFFF' },
+  { id: 'wiesn', n: 'Wiesn', from: [9, 15], to: [10, 7], k: 'n', goal: 8, c: ['#3E86C6', '#E6F3FF', '#123A60'], e: '#E9B25C' }, { id: 'halloween', n: 'Halloween', from: [10, 15], to: [11, 2], k: 'n', goal: 6, c: ['#D8701F', '#FFC58A', '#5C2604'], e: '#1B0D04' },
+];
+const dMY = a => a[1] + '. ' + MON[a[0] - 1];
+const seasonTask = s => (s.k === 'n' ? s.goal + ' Einheiten' : s.k === 'pr' ? s.goal + ' Einheiten mit Rekord' : s.goal + ' volle Wochen') + ' vom ' + dMY(s.from) + ' bis ' + dMY(s.to);
+function newGame(now = Date.now(), goal = '2027-04-30') {
+  const from = weekStart(now), end = fromKey(goal);
+  return { from, steps: clamp(Math.floor((end - from) / (7 * DAYMS) * 3), 24, 80), pauses: [] };
+}
+const pausedOn = t => ((S.game && S.game.pauses) || []).some(p => t >= p.a && t <= (p.b || Infinity));
+function weekPaused(ws) { for (let i = 0; i < 7; i++) if (pausedOn(ws + i * DAYMS + 12 * 3600000)) return true; return false; }
+const gates = n => { const g = []; for (let k = SECTION; k < n - 3 && g.length < BOSSES.length - 1; k += SECTION) g.push(k); g.push(n); return g; };
+// The duel partner: same day, about four weeks earlier. Without such a session it is the last one of that day.
+function ghostFor(day, start, list) {
+  const c = list.filter(s => s.day === day && s.start < start && !s.deload && !s.light && !s.quick && !isTestT(s.start)); if (!c.length) return null;
+  const old = c.filter(s => start - s.start >= 21 * DAYMS && start - s.start <= 42 * DAYMS);
+  return old.length ? old.reduce((a, s) => Math.abs(start - s.start - 28 * DAYMS) < Math.abs(start - a.start - 28 * DAYMS) ? s : a) : c[c.length - 1];
+}
+const setVol = a => sum(a.map(x => x.w * x.r));
+// Set by set: only exercises both sessions have, and only as many sets as are done now.
+function duelScore(ex, ghost) {
+  let me = 0, he = 0, n = 0;
+  for (const e of ex) {
+    const d = S.exercises[e.id], g = ghost.ex.find(x => x.id === e.id); if (!d || !g || isTime(d)) continue;
+    const a = normSets(e, d), b = normSets(g, d); if (!a.length || !b.length) continue;
+    const m = Math.min(a.length, b.length); me += setVol(a.slice(0, m)); he += setVol(b.slice(0, m)); n += m;
+  }
+  return n ? { me, he, n } : null;
+}
+function gameState(A) {
+  const g = S.game; if (!g) return null;
+  const G = { steps: g.steps, gates: gates(g.steps), count: 0, bosses: [], bySess: {}, coll: {}, cycles: {} }, prior = A.sess.filter(x => x.s.start < g.from);
+  const mean = a => a.length ? sum(a.map(x => x.vol)) / a.length : 0;
+  let past = prior.filter(x => x.vol > 0).slice(-9), boss = null, bi = 0, pity = 0;
+  const spawn = () => { boss = { i: bi, id: BOSSES[bi][0], n: BOSSES[bi][1], gate: G.gates[bi], hp: 0, left: 0, from: G.count }; G.bosses.push(boss); };
+  spawn();
+  for (const x of A.sess) {
+    if (x.s.start < g.from) continue;
+    G.count++;
+    const info = G.bySess[x.s.id] = { step: G.count }, avg = mean(past) || x.vol;
+    const gh = x.s.deload || x.s.light || x.s.quick || !(x.s.day in S.days) ? null : ghostFor(x.s.day, x.s.start, A.list), du = gh && duelScore(x.s.ex, gh);
+    if (du) info.duel = { ...du, t: gh.start, win: du.me > du.he };
+    if (!boss && bi < G.gates.length && G.count > G.gates[bi - 1]) spawn();
+    if (boss) {
+      if (!boss.hp) { const len = boss.gate - (boss.i ? G.gates[boss.i - 1] : 0); boss.hp = boss.left = Math.round(Math.max(avg, 1) * len); }
+      let dmg = x.vol + x.rv; if (x.s.deload || x.s.light) dmg = Math.max(dmg, avg); if (info.duel && info.duel.win) dmg *= 1.1;
+      info.boss = boss.i; info.dmg = Math.round(dmg); boss.left = Math.max(0, boss.left - info.dmg);
+      if (!boss.left) { info.beat = boss.i; boss.t = x.s.end; boss.sid = x.s.id; boss = null; bi++; }
+    }
+    if (x.vol > 0 && !x.s.quick && !x.s.deload && !x.s.light) past = past.concat(x).slice(-9);
+    // surprise marble, decided by the session itself so it never changes later
+    const rest = MYTHS.filter(m => !G.coll[m.id]); pity++;
+    if (rest.length && (pity > PITY || hash01(x.s.id, 77) < SURPRISE)) { const m = rest[Math.floor(hash01(x.s.id, 78) * rest.length)]; G.coll[m.id] = { t: x.s.end, sid: x.s.id }; info.got = [m.id]; pity = 0; }
+  }
+  G.boss = boss; const wall = boss ? boss.gate : Infinity;
+  G.pos = Math.min(G.count, wall, g.steps); G.free = !boss && bi < G.gates.length;
+  // stronger version: base marble owned and 15 % more estimated strength than at the start of the run
+  G.asc = {};
+  for (const m of MYTHS) {
+    const sr = (A.series[m.lift] || []).filter(p => p.t >= g.from); if (!sr.length) { G.asc[m.id] = { pct: 0 }; continue; }
+    let best = sr[0].e1, hit = null; for (const p of sr) { best = Math.max(best, p.e1); if (!hit && best >= sr[0].e1 * (1 + ASC_GOAL) - 1e-9) hit = p; }
+    G.asc[m.id] = { pct: sr[0].e1 > 0 ? best / sr[0].e1 - 1 : 0, hit };
+    const own = G.coll[m.id]; if (own && hit) { const t = Math.max(own.t, hit.t), sid = own.t > hit.t ? own.sid : hit.sid; own.asc = t; (G.bySess[sid].up = G.bySess[sid].up || []).push(m.id); }
+  }
+  // seasons: the first year whose period touches the game counts
+  const y0 = new Date(g.from).getFullYear(), now = Date.now(); G.seas = {};
+  for (const s of SEASONS) for (let y = y0 - 1; y <= new Date(now).getFullYear() + 1; y++) {
+    const a = new Date(y, s.from[0] - 1, s.from[1]).getTime(), b = new Date(y + (s.to[0] < s.from[0] ? 1 : 0), s.to[0] - 1, s.to[1], 23, 59, 59).getTime();
+    if (b < g.from) continue;
+    const xs = A.sess.filter(x => x.s.start >= a && x.s.start <= b), hits = s.k === 'n' ? xs.map(x => x.s) : s.k === 'pr' ? xs.filter(x => x.prs).map(x => x.s) : A.weekList.filter(w => w.status === 'met' && w.metAt >= a && w.metAt <= b).map(w => ({ end: w.metAt, id: w.metId }));
+    if (hits.length >= s.goal) { const h = hits[s.goal - 1]; if (!G.coll[s.id]) { G.coll[s.id] = { t: h.end, sid: h.id, y: new Date(h.end).getFullYear() }; const q = G.bySess[h.id]; if (q) (q.got = q.got || []).push(s.id); } }
+    if (now <= b) { G.seas[s.id] = { a, b, n: hits.length, on: now >= a }; break; }
+  }
+  // full Push, Pull, Legs rounds
+  let pos = 0; for (const x of A.sess) { const i = MAIN_DAYS.indexOf(x.s.day); if (i < 0) continue; if (i === pos) pos++; else pos = i === 0 ? 1 : 0; if (pos === 3) { G.cycles[x.s.id] = 1; pos = 0; } }
+  return G;
+}
+const boxP = (x, y) => `translate(${x} ${y})`;
+// Emblems are drawn around 0,0 in a field of about 100 by 100. c = main color, d = dark color of the marble.
+const EMB = {
+  zeus: (c) => `<path d="M10-46L-24 6H-3L-12 46L26-10H4L18-46Z" fill="${c}"/>`,
+  poseidon: (c) => `<path d="M0 46V-34M-24-32C-24 0-12 6 0 6S24 0 24-32" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M-32-28L-24-44L-16-28ZM-8-30L0-48L8-30ZM16-28L24-44L32-28Z" fill="${c}"/>`,
+  hades: (c, d) => `<path d="M0-46C6-26 32-12 30 14C29 34 16 44 0 44S-29 34-30 14C-31 2-22-6-18-18C-13-10-10-8-8-6C-9-22-8-34 0-46Z" fill="${c}"/><path d="M1-8C4 4 16 10 14 24C13 33 7 37 0 37S-13 32-14 24C-14 14-3 8 1-8Z" fill="${d}"/>`,
+  athene: (c, d) => `<path d="M-32-38C-20-32-10-30 0-30S20-32 32-38C38-10 36 40 0 44C-36 40-38-10-32-38Z" fill="${c}"/><g fill="#F3F0D2"><circle cx="-13" cy="-7" r="12.5"/><circle cx="13" cy="-7" r="12.5"/></g><g fill="${d}"><circle cx="-12" cy="-7" r="5.5"/><circle cx="12" cy="-7" r="5.5"/></g><path d="M-5 5H5L0 16Z" fill="#E0A23C"/><path d="M-14 24q7 6 14 0q7 6 14 0" fill="none" stroke="#F3F0D2" stroke-width="3" stroke-linecap="round"/>`,
+  medusa: (c, d) => `<g fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round">${[-68, -34, 0, 34, 68].map(a => `<path transform="rotate(${a})" d="M0-14C-9-22 9-30 0-40"/>`).join('')}${[-68, -34, 0, 34, 68].map(a => `<path transform="rotate(${a})" d="M0-41v-3" stroke-width="10"/>`).join('')}</g><path d="M-36 12C-20-10 20-10 36 12C20 34-20 34-36 12Z" fill="${c}"/><circle cy="12" r="11" fill="${d}"/><path d="M0 3V21" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
+  anubis: (c) => `<path d="M-14-48L-4-20L6-48L16-18C24-10 40 2 44 10C42 18 28 18 16 16L10 44H-24C-28 20-24-8-20-20Z" fill="${c}"/><path d="M4-6h9" stroke="#FFE7A8" stroke-width="4" stroke-linecap="round"/><path d="M-23 24H13M-24 34H11" stroke="#FFE7A8" stroke-width="3.5"/>`,
+  ra: (c, d) => `<g stroke="${c}" stroke-width="6" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30})" d="M0-34V-${i % 2 ? 42 : 47}"/>`).join('')}</g><circle r="26" fill="${c}"/><path d="M-17 0C-8-11 8-11 17 0C8 9-8 9-17 0Z" fill="${d}"/><circle r="5" fill="${c}"/><path d="M-4 8L-8 19M6 7C8 15 14 17 17 13" stroke="${d}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`,
+  artemis: (c) => `<path d="M14-42A44 44 0 1 0 14 42A48 48 0 0 1 14-42Z" fill="${c}"/><path d="M-20 26L34-28" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M40-34L20-27L33-14ZM-24 18L-22 28L-12 30L-24 42L-36 30Z" fill="${c}"/>`,
+  winter: (c) => `<g stroke="${c}" stroke-width="5" stroke-linecap="round" fill="none">${[0, 60, 120, 180, 240, 300].map(a => `<path transform="rotate(${a})" d="M0 0V-44M0-18L-10-28M0-18L10-28M0-32L-8-40M0-32L8-40"/>`).join('')}</g>`,
+  neujahr: (c) => `<g stroke-width="5" stroke-linecap="round">${Array.from({ length: 12 }, (_, i) => `<path transform="rotate(${i * 30})" d="M0-${i % 2 ? 16 : 12}V-${i % 2 ? 30 : 38}" stroke="${['${c}', '#F28CB1', '#8FE0E8'][i % 3] === '${c}' ? c : ['', '#F28CB1', '#8FE0E8'][i % 3]}"/><circle transform="rotate(${i * 30})" cy="-${i % 2 ? 38 : 46}" r="3" fill="${c}"/>`).join('')}</g><circle r="5" fill="${c}"/>`,
+  fasching: (c, d) => `<path d="M-44-16C-26-26-10-18 0-12C10-18 26-26 44-16C46 10 30 26 14 18C6 14 4 8 0 8S-6 14-14 18C-30 26-46 10-44-16Z" fill="${c}"/><path d="M-32-4C-24-13-13-9-9 0C-17 6-28 6-32-4ZM32-4C24-13 13-9 9 0C17 6 28 6 32-4Z" fill="${d}"/><g fill="#7FE0D2"><circle cx="-24" cy="-36" r="4"/><circle cx="16" cy="-40" r="4"/></g><g fill="#fff"><circle cx="-4" cy="-32" r="3.4"/><circle cx="32" cy="-32" r="3.4"/></g><path d="M44-10C54 10 46 28 38 40" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/>`,
+  fruehling: (c) => `<g fill="${c}">${[0, 72, 144, 216, 288].map(a => `<path transform="rotate(${a})" d="M0-8C-18-20-15-44-4-44Q0-38 4-44C15-44 18-20 0-8Z"/>`).join('')}</g><g stroke="#C6476F" stroke-width="2.4" stroke-linecap="round">${[36, 108, 180, 252, 324].map(a => `<path transform="rotate(${a})" d="M0-6V-15"/>`).join('')}</g><circle r="8" fill="#F2C14E"/>`,
+  maibaum: (c) => `<path d="M-6 48V-40H6V48Z" fill="${c}"/><g stroke="#2F78BD" stroke-width="6">${[-30, -14, 2, 18, 34].map(y => `<path d="M-6 ${y + 6}L6 ${y - 4}"/>`).join('')}</g><ellipse cy="-18" rx="25" ry="8" fill="none" stroke="#5E9A3E" stroke-width="7"/><path d="M-25-14L-18 6M25-14L18 6M0-10V6" stroke="#E0688F" stroke-width="3" stroke-linecap="round"/><path d="M0-52L11-34H-11Z" fill="#3F7A2B"/>`,
+  sommer: (c) => `<circle cy="-8" r="19" fill="#FFF3C4"/><g stroke="#FFF3C4" stroke-width="5" stroke-linecap="round">${[-80, -50, -20, 20, 50, 80].map(a => `<path transform="translate(0 -8) rotate(${a})" d="M0-28V-37"/>`).join('')}</g><g fill="none" stroke="#2B8FA8" stroke-width="7" stroke-linecap="round"><path d="M-42 20q10-9 21 0t21 0t21 0t21 0"/><path d="M-32 36q8-8 16 0t16 0t16 0t16 0" stroke="${c}"/></g>`,
+  wiesn: (c) => `<g fill="#fff" opacity=".9">${[[-30, -34], [0, -34], [30, -34], [-45, -12], [45, -12], [-30, 38], [0, 40], [30, 38]].map(p => `<path transform="${boxP(p[0], p[1])}" d="M0-10L8 0L0 10L-8 0Z"/>`).join('')}</g><path d="M-10 26C-44 10-34-24-14-18C4-12 2 10 16 24M10 26C44 10 34-24 14-18C-4-12-2 10-16 24" fill="none" stroke="#7A4312" stroke-width="12" stroke-linecap="round"/><path d="M-10 26C-44 10-34-24-14-18C4-12 2 10 16 24M10 26C44 10 34-24 14-18C-4-12-2 10-16 24" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round"/><g fill="#fff"><circle cx="-24" cy="-8" r="1.8"/><circle cx="24" cy="-6" r="1.8"/><circle cx="-22" cy="12" r="1.8"/><circle cx="22" cy="14" r="1.8"/></g>`,
+  halloween: (c) => `<path d="M-4-42Q2-52 12-48" fill="none" stroke="#4E7A34" stroke-width="7" stroke-linecap="round"/><g fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="3"><path d="M-14-36C-34-20-34 24-14 40M14-36C34-20 34 24 14 40"/></g><path d="M-32-4L-20-22L-8-4ZM32-4L20-22L8-4ZM-4 6L0-2L4 6ZM-34 14L-22 20L-14 14L-5 22L5 14L14 22L22 14L34 14C28 34 14 38 0 38S-28 34-34 14Z" fill="${c}"/>`,
+  minotaur: (c, d) => `<path d="M-18-16C-40-14-46-30-40-44C-34-32-26-30-14-28H14C26-30 34-32 40-44C46-30 40-14 18-16L22 2L12 36C8 42-8 42-12 36L-22 2Z" fill="${c}"/><path d="M-13-4L-4 0M13-4L4 0" stroke="${d}" stroke-width="4" stroke-linecap="round"/><ellipse cy="28" rx="8" ry="5" fill="none" stroke="${d}" stroke-width="3"/>`,
+  zyklop: (c, d) => `<path d="M-30-10C-30-52 30-52 30-10V14C30 34 16 44 0 44S-30 34-30 14Z" fill="${c}"/><circle cy="-10" r="15" fill="${d}"/><circle cy="-10" r="7" fill="${c}"/><path d="M-20-30H20" stroke="${d}" stroke-width="5" stroke-linecap="round"/><path d="M-14 26H14" stroke="${d}" stroke-width="5" stroke-linecap="round"/>`,
+  hydra: (c, d) => `<g fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"><path d="M0 44C0 20 0 10 0-26M-4 44C-8 14-36 16-32-14M4 44C8 14 36 16 32-14"/></g><g fill="${c}"><ellipse cy="-34" rx="11" ry="9"/><ellipse cx="-33" cy="-20" rx="11" ry="9"/><ellipse cx="33" cy="-20" rx="11" ry="9"/></g><g fill="${d}">${[[-4, -36], [4, -36], [-37, -22], [-29, -22], [29, -22], [37, -22]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="2.2"/>`).join('')}</g>`,
+  kerberos: (c, d) => { const h = `<path d="M-13-16L-9-2H9L13-16L16 6L8 22H-8L-16 6Z" fill="${c}" stroke="${d}" stroke-width="2.5"/><path d="M-7 5h3M4 5h3" stroke="${d}" stroke-width="3.4" stroke-linecap="round"/>`; return `<g transform="scale(1.3)"><g transform="translate(-22 10)">${h}</g><g transform="translate(22 10)">${h}</g><g transform="translate(0 -8) scale(1.25)">${h}</g></g>`; },
+  kronos: (c, d) => `<path d="M-26-44H26M-26 44H26" stroke="${c}" stroke-width="8" stroke-linecap="round"/><path d="M-20-38H20C20-16 6-8 6 0S20 16 20 38H-20C-20 16-6 8-6 0S-20-16-20-38Z" fill="${c}"/><path d="M-11-22H11C8-12 2-8 0-2C-2-8-8-12-11-22ZM-14 34C-10 22-4 20 0 16C4 20 10 22 14 34Z" fill="${d}"/>`,
+};
+const emblem = (id, c, d, x = 100, y = 104, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})">${EMB[id](c, d)}</g>`;
+// A collectible marble: locked as a silhouette, normal, or the stronger version with gold rim and star dust.
+function collSVG(o, state) {
+  const id = 'k' + (++MID), [m, hi, lo] = o.c, up = state === 'up';
+  if (state === 'locked') return `<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95" fill="var(--s1)" stroke="var(--s3)" stroke-width="2.5" stroke-dasharray="3 8" stroke-linecap="round"/><g opacity=".55">${emblem(o.id, 'var(--s3)', 'var(--s1)').replace(/(fill|stroke)="#[0-9A-Fa-f]{3,6}"/g, '$1="var(--s3)"')}</g></svg>`;
+  const inkE = ['#2B2D16', '#17130C'].includes(o.e), B = up ? '#FFFFFF' : hi, C = lo;
+  return `<svg viewBox="0 0 200 200" role="img" aria-label="${o.n}${up ? ', stärkere Version' : ''}"><defs><radialGradient id="${id}g" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="${up ? hi : hi}"/><stop offset="${up ? .3 : .45}" stop-color="${m}"/><stop offset="1" stop-color="${C}"/></radialGradient><radialGradient id="${id}s" cx="38%" cy="32%" r="72%"><stop offset=".55" stop-color="${C}" stop-opacity="0"/><stop offset="1" stop-color="${C}" stop-opacity=".85"/></radialGradient><clipPath id="${id}c"><circle cx="100" cy="100" r="96"/></clipPath></defs>
+  <circle cx="100" cy="100" r="96" fill="url(#${id}g)"/><g clip-path="url(#${id}c)"><path d="M-6 150C50 96 120 190 206 120" fill="none" stroke="${B}" stroke-width="${up ? 12 : 9}" opacity=".22"/><path d="M-6 74C60 24 130 104 206 46" fill="none" stroke="${C}" stroke-width="14" opacity=".28"/>
+  ${up ? Array.from({ length: 22 }, (_, q) => { const a = q * 2.4, r = 58 + (q * 29 % 34); return `<circle cx="${(100 + Math.cos(a) * r).toFixed(1)}" cy="${(100 + Math.sin(a) * r).toFixed(1)}" r="${q % 3 ? 1.6 : 2.8}" fill="#FFE9A6"/>`; }).join('') + `<circle cx="100" cy="100" r="68" fill="${inkE ? hi : C}" opacity="${inkE ? .9 : .5}"/><circle cx="100" cy="100" r="68" fill="none" stroke="#F2C14E" stroke-width="3"/>` : ''}</g>
+  <g opacity=".35">${emblem(o.id, C, C, 102, 108, up ? 1.12 : 1.18).replace(/(fill|stroke)="#[0-9A-Fa-f]{3,6}"/g, `$1="${C}"`)}</g>${emblem(o.id, o.e, C, 100, 104, up ? 1.12 : 1.18)}
+  <circle cx="100" cy="100" r="96" fill="url(#${id}s)"/>${up ? '<circle cx="100" cy="100" r="94" fill="none" stroke="#F2C14E" stroke-width="5"/>' : ''}<path d="M47 71C54 49 73 36 95 35" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="7" stroke-linecap="round"/></svg>`;
+}
+const collOf = id => MYTHS.find(m => m.id === id) || SEASONS.find(s => s.id === id);
+
+/* ---------- screens ---------- */
+function runSVG(G) {
+  const per = 11, dx = 30, dy = 50, W = 350, rows = Math.ceil((G.steps + 1) / per), H = rows * dy + 20, A = analyze(), g = S.settings.goalW;
+  const at = i => { const r = Math.floor(i / per), c = i % per, x = r % 2 ? per - 1 - c : c; return [25 + x * dx, 26 + r * dy]; };
+  const line = (a, b) => { let d = ''; for (let i = a; i <= b; i++) { const p = at(i), q = i && at(i - 1); d += !d ? 'M' + p.join(' ') : q[1] !== p[1] ? `C${q[0] + (q[0] > 170 ? 22 : -22)} ${q[1]} ${p[0] + (p[0] > 170 ? 22 : -22)} ${p[1]} ${p.join(' ')}` : 'L' + p.join(' '); } return d; };
+  const w0 = S.game.w0 || A.startW, kilos = []; if (w0 && w0 > g + .9) { const n = Math.floor(w0 - g); for (let k = n - 1; k >= 0; k--) kilos.push([g + k, Math.round((1 - k / (w0 - g)) * G.steps)]); }
+  const dots = Array.from({ length: G.steps + 1 }, (_, i) => { const [x, y] = at(i), gi = G.gates.indexOf(i); if (gi >= 0 || i === G.pos) return ''; return `<circle cx="${x}" cy="${y}" r="3.4" fill="${i < G.pos ? 'var(--day)' : 'var(--s3)'}"/>`; }).join('');
+  const bs = G.gates.map((k, i) => { const [x, y] = at(k), b = G.bosses[i], dead = b && b.t, now = G.boss && G.boss.i === i; if (k === G.pos && dead) return ''; return `<circle cx="${x}" cy="${y}" r="14" fill="var(--bg)" stroke="${dead ? 'var(--day)' : now ? 'var(--amber)' : 'var(--s3)'}" stroke-width="2"/>${emblem(BOSSES[i][0], dead ? 'var(--day)' : now ? 'var(--amber)' : 'var(--mu2)', 'var(--bg)', x, y, .19)}`; }).join('');
+  const kg = kilos.map(([v, k]) => { const [x, y] = at(clamp(k, 0, G.steps)), ok = A.avg7 != null && A.avg7 <= v; return `<text x="${x}" y="${y + 25}" text-anchor="middle" style="fill:${ok ? 'var(--day)' : 'var(--mu)'};font-weight:${ok ? 700 : 400}">${fmt(v, 0)} kg</text>`; }).join('');
+  let [mx, my] = at(G.pos); if (G.gates.includes(G.pos) && G.boss && G.boss.gate === G.pos) mx += (Math.floor(G.pos / per) % 2 ? 24 : -24);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strecke, Schritt ${G.pos} von ${G.steps}"><path d="${line(0, G.steps)}" fill="none" stroke="var(--s2)" stroke-width="9" stroke-linecap="round"/>${G.pos ? `<path d="${line(0, G.pos)}" fill="none" stroke="color-mix(in srgb,var(--day) 40%,var(--bg))" stroke-width="9" stroke-linecap="round"/>` : ''}${dots}${bs}${kg}<svg x="${mx - 13}" y="${my - 13}" width="26" height="26" viewBox="0 0 200 200">${marbleSVG(A.rank.i, { veins: A.marble.veins.slice(-6) }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></svg>`;
+}
+function bossHTML(G, small) {
+  const b = G.boss; if (!b) return `<p><b>Freie Bahn.</b> <span class="mu">${G.gates.length > G.bosses.length ? BOSSES[G.bosses.length][1] + ' wartet ab Schritt ' + (G.gates[G.bosses.length - 1] + 1) + '.' : 'Alle Bosse sind besiegt.'}</span></p>`;
+  const pct = b.hp ? b.left / b.hp : 1, wait = G.count > b.gate ? 'Er blockiert die Strecke. Danach rollt die Murmel die verpassten Schritte nach.' : 'Steht bei Schritt ' + b.gate + '.';
+  if (small) return `<button style="width:100%;text-align:left" data-act="toRun"><span class="row between"><b>${b.n}</b><span class="mu">Schritt ${G.pos} von ${G.steps}</span></span><span class="bar" style="display:block;margin-top:9px"><i style="width:${pct * 100}%;background:var(--amber)"></i></span></button>`;
+  return `<div class="row" style="align-items:center;gap:16px"><svg viewBox="0 0 100 100" width="84" height="84" style="flex:none" aria-hidden="true">${emblem(b.id, 'var(--amber)', 'var(--bg)', 50, 52, .9)}</svg><div class="grow"><h2>${b.n}</h2><p class="mu sm" style="margin-top:3px">${b.hp ? fmt(b.left, 0) + ' von ' + fmt(b.hp, 0) + ' kg übrig' : 'Seine Stärke richtet sich nach deinen letzten Einheiten.'}</p><div class="bar" style="margin-top:9px;height:9px"><i style="width:${pct * 100}%;background:var(--amber)"></i></div></div></div><p class="mu sm" style="margin-top:10px">Jedes bewegte Kilo ist ein Treffer, Rekordsätze zählen doppelt. ${wait}</p>`;
+}
+function vRun() {
+  const A = analyze(), G = A.game, last = A.sess.slice(-1)[0], li = last && G.bySess[last.s.id], p = (S.game.pauses || []).find(q => !q.b || q.b >= Date.now());
+  return `<div class="sec">${bossHTML(G)}</div>
+  <div class="sec"><h2>Schritt ${G.pos} von ${G.steps}</h2><p class="mu sm" style="margin-bottom:10px">Jede Einheit rollt die Murmel einen Schritt weiter. Die Kilos werden farbig, sobald dein 7-Tage-Schnitt sie erreicht.</p>${runSVG(G)}</div>
+  ${li ? `<div class="sec"><h2>Letzte Einheit</h2><p>${li.dmg ? fmt(li.dmg, 0) + ' kg Schaden an ' + BOSSES[li.boss][1] + '.' : 'Ein Schritt weiter.'}</p>${li.duel ? `<p class="mu" style="margin-top:4px">Duell mit ${fmtDate(li.duel.t)}: ${fmt(li.duel.me, 0)} zu ${fmt(li.duel.he, 0)} kg, ${li.duel.win ? 'gewonnen' + (li.dmg ? ', 10 % mehr Schaden' : '') : 'nicht gewonnen'}.</p>` : ''}</div>` : ''}
+  <div class="sec"><h2>Pause</h2><p class="mu">${p ? 'Pause ' + (p.b ? 'bis ' + fmtDate(p.b, true) : 'läuft seit ' + fmtDate(p.a)) + '. Diese Wochen schaden weder Serie noch Murmel.' : 'Krank oder im Urlaub? Eine Pause schützt Serie und Murmel.'}</p><button class="link" data-act="pause">${p ? 'Pause ändern' : 'Pause eintragen'}</button></div>`;
+}
+function vColl() {
+  const A = analyze(), G = A.game, own = Object.keys(G.coll).length + MYTHS.filter(m => G.coll[m.id] && G.coll[m.id].asc).length, now = SEASONS.filter(s => G.seas[s.id] && G.seas[s.id].on && !G.coll[s.id]);
+  const cell = (o, st, t) => `<button data-act="collInfo" data-id="${o.id}"><span class="marble">${collSVG(o, st)}</span><span>${o.n}</span><span class="mu xs">${t}</span></button>`;
+  return `<div class="sec"><p class="mu">${own} von ${MYTHS.length * 2 + SEASONS.length} gesammelt. Tippe auf eine Murmel für ihre Aufgabe.</p></div>
+  ${now.length ? `<div class="sec"><h2>Gerade zu holen</h2>${now.map(s => { const q = G.seas[s.id]; return `<button class="li" data-act="collInfo" data-id="${s.id}"><span class="marble" style="width:56px;height:56px;flex:none">${collSVG(s, 'locked')}</span><span class="grow"><b>${s.n}</b><br><span class="mu sm">${seasonTask(s)}</span><span class="bar" style="display:block;margin-top:8px"><i style="width:${q.n / s.goal * 100}%"></i></span></span><b>${q.n}/${s.goal}</b></button>`; }).join('')}</div>` : ''}
+  <div class="sec"><h2>Götter und Mythen</h2><p class="mu sm">Überraschung nach einer Einheit, spätestens nach jeder achten.</p><div class="coll">${MYTHS.map(m => { const c = G.coll[m.id]; return cell(m, c ? 'on' : 'locked', c ? fmtDate(c.t, true) : 'Überraschung'); }).join('')}</div></div>
+  <div class="sec"><h2>Stärkere Versionen</h2><p class="mu sm">Jede braucht 15 % mehr Kraft in ihrer Übung.</p><div class="coll">${MYTHS.map(m => { const c = G.coll[m.id], a = G.asc[m.id]; return cell(m, c && c.asc ? 'up' : 'locked', c && c.asc ? fmtDate(c.asc, true) : fmt(Math.max(0, Math.min(a.pct, ASC_GOAL)) * 100, 0) + ' von 15 %').replace('data-id="' + m.id + '"', 'data-id="' + m.id + '" data-up="1"'); }).join('')}</div></div>
+  <div class="sec"><h2>Jahreszeiten</h2><p class="mu sm">Nur im jeweiligen Zeitraum, jedes Jahr wieder.</p><div class="coll">${SEASONS.map(s => { const c = G.coll[s.id]; return cell(s, c ? 'on' : 'locked', c ? fmtDate(c.t, true) : 'ab ' + dMY(s.from)); }).join('')}</div></div>`;
+}
+function collSheet(id, up) {
+  const o = collOf(id), G = analyze().game, c = G.coll[id], myth = !!o.lift, a = myth && G.asc[id], q = G.seas[id], got = up ? c && c.asc : c, lift = myth && S.exercises[o.lift] ? shortName(S.exercises[o.lift].name) : '';
+  const t = up ? (got ? 'Freigeschaltet am ' + fmtDate(c.asc, true) + ' mit 15 % mehr Kraft in ' + lift + '.' : (c ? '' : 'Zuerst brauchst du ' + o.n + ' selbst. ') + 'Aufgabe: 15 % mehr geschätzte Kraft in ' + lift + ' als zu Beginn der Strecke. Stand: ' + fmt(Math.max(0, a.pct) * 100, 0) + ' %.')
+    : myth ? (got ? 'Gefunden am ' + fmtDate(c.t, true) + '.' : 'Kommt als Überraschung nach einer Einheit.') : got ? 'Geholt am ' + fmtDate(c.t, true) + '.' : 'Aufgabe: ' + seasonTask(o) + '.' + (q ? q.on ? ' Stand: ' + q.n + ' von ' + o.goal + '.' : ' Beginnt am ' + fmtDate(q.a, true) + '.' : '');
+  sheet(`<h2 style="text-align:center;font-size:26px">${o.n}${up ? ', stärkere Version' : ''}</h2><div class="marble" style="width:210px;height:210px;margin:18px auto">${collSVG(o, got ? up ? 'up' : 'on' : 'locked')}</div><p style="text-align:center">${t}</p>`);
+}
+function pauseSheet() {
+  const p = (S.game.pauses || []).find(q => !q.b || q.b >= Date.now());
+  sheet(`<h2>Pause</h2><p class="mu" style="margin-top:6px">Wochen in der Pause zählen weder für noch gegen dich.</p><div class="grid2"><div><label class="lb" for="pa">Von</label><input class="f" type="date" id="pa" value="${dayKey(p ? p.a : Date.now())}"></div><div><label class="lb" for="pb">Bis</label><input class="f" type="date" id="pb" value="${p && p.b ? dayKey(p.b) : dayKey(Date.now() + 6 * DAYMS)}"></div></div><button class="btn pri wide" style="margin-top:16px" data-act="pauseSave">Pause speichern</button>${p ? '<button class="btn danger wide" style="margin-top:10px" data-act="pauseDel">Pause löschen</button>' : ''}`);
+}
+function duelLine() {
+  const d = S.draft; if (!d || d.editOf || d.deload || d.light || d.quick) return '';
+  const g = ghostFor(d.day, d.start, finished()); if (!g) return '';
+  const r = duelScore(d.ex, g), who = 'Duell mit ' + relDay(g.start);
+  return r ? `${who}: <b class="${r.me >= r.he ? 'c-day' : 'c-amber'}">${fmt(r.me, 0)}</b> zu ${fmt(r.he, 0)} kg` : who;
+}
+function gameReport(sid) {
+  const G = analyze().game, q = G && G.bySess[sid]; if (!q) return '';
+  const out = [];
+  if (q.beat != null) out.push(`<div style="text-align:center"><svg viewBox="0 0 100 100" width="110" height="110" aria-hidden="true">${emblem(BOSSES[q.beat][0], 'var(--day)', 'var(--bg)', 50, 52, .9)}</svg><h2>${BOSSES[q.beat][1]} ist besiegt</h2><p class="mu">Sein Zeichen steckt jetzt in deiner Murmel.</p></div>`);
+  else if (q.dmg) out.push(`<p><b>${fmt(q.dmg, 0)} kg Schaden</b> an ${BOSSES[q.boss][1]}. <span class="mu">Noch ${fmt(G.bosses[q.boss].left, 0)} kg.</span></p>`);
+  if (q.duel) out.push(`<p><b>Duell ${q.duel.win ? 'gewonnen' : 'nicht gewonnen'}:</b> ${fmt(q.duel.me, 0)} zu ${fmt(q.duel.he, 0)} kg <span class="mu">gegen ${fmtDate(q.duel.t)}</span></p>`);
+  const show = (id, up) => { const o = collOf(id); out.push(`<div style="text-align:center"><div class="marble" style="width:190px;height:190px;margin:0 auto 12px">${collSVG(o, up ? 'up' : 'on')}</div><h2>${up ? 'Stärkere Version: ' : 'Neue Murmel: '}${o.n}</h2></div>`); };
+  (q.got || []).forEach(i => show(i)); (q.up || []).forEach(i => show(i, true));
+  return out.map(h => `<div class="sec">${h}</div>`).join('');
+}
+
 /* ===================== Body map ===================== */
 function muscleFill(m, sets) {
   const v = sets[m] || 0, lo = Math.max(1, (SET_TARGET[m] || [6])[0] || 6);
@@ -1441,7 +1651,7 @@ function bodyMap(sets, side, h = 240) {
 }
 
 /* ===================== Shell ===================== */
-let VIEW = 'home', SUB = { hist: 'sess', body: 'weight' };
+let VIEW = 'home', SUB = { hist: 'sess', body: 'weight', murmel: 'grow' };
 const TABS = [['home', 'Heute', 'home'], ['hist', 'Verlauf', 'hist'], ['body', 'Körper', 'body'], ['murmel', 'Murmel', 'marble']];
 const dayMeta = d => DAYMETA[d] || { name: 'Training', col: 'dd' };
 const dayTitle = s => s.label || dayMeta(s.day).name;
@@ -1491,12 +1701,13 @@ function vHome() {
   ${egg ? `<p style="margin-top:8px">${egg.e} ${esc(egg.t)}</p>` : ''}
   ${doneToday && !d ? `<p style="margin-top:8px"><b>${esc(dayTitle(doneToday))} ist für heute geschafft.</b> <span class="mu">Danach kommt:</span></p>` : ''}
   <div class="hero ${name.length > 6 ? 'long' : ''}"><div><h1>${esc(name)}</h1><p style="margin-top:12px">${d ? 'Läuft seit ' + fmtTime(d.start) + ', ' + draftDone() + ' von ' + draftAll() + ' Sätzen' : esc(dm.focus)}</p>${d ? '' : `<p class="mu">Etwa ${estMinutes(day)} Minuten</p>`}</div>
-    <button class="marble" data-act="tab" data-v="murmel" aria-label="Murmel aus ${rk.r.n} ansehen">${marbleSVG(rk.i, { veins: A.marble.veins, deco: egg && egg.deco })}</button></div>
+    <button class="marble" data-act="tab" data-v="murmel" aria-label="Murmel aus ${rk.r.n} ansehen">${marbleSVG(rk.i, { veins: A.marble.veins, m: A.marble, scratch: A.scratch, deco: egg && egg.deco })}</button></div>
   ${d ? '<button class="btn pri wide big" data-act="openSess">Weiter trainieren</button>' : `<button class="btn ${doneToday ? '' : 'pri'} wide big" data-act="start" data-day="${day}">Training starten</button>
   <div class="grid2" style="margin-top:10px"><button class="btn" data-act="start" data-day="${day}" data-quick="1">Kurz, 30 min</button><button class="btn" data-act="pickDay">Anderer Tag</button></div>
   <div class="plan list">${planRows(day)}</div>`}
   <div class="block" style="margin-top:20px"><div class="row between"><h2>Diese Woche</h2><span class="mu">${wk.lifts} von ${A.target}</span></div><div class="week">${week}</div>
     <p class="mu sm" style="margin-top:12px">${A.streak ? 'Serie: ' + A.streak + (A.streak === 1 ? ' Woche' : ' Wochen') + ' am Stück.' : 'Mit ' + A.target + ' Einheiten startet deine Serie.'}${A.streak && A.jokerThisMonth ? ' Dein Monatsjoker ist noch da.' : ''}</p></div>
+  ${A.game ? `<div class="block">${bossHTML(A.game, true)}</div>` : ''}
   <div class="block"><h2>Coach</h2><p>${h0 ? esc(h0.t) : 'Alles im Plan. Trainier wie vorgeschlagen und bewerte jede Übung am Ende.'}</p>
     <div class="row" style="gap:22px;flex-wrap:wrap">${h0 && h0.act ? `<button class="link" data-act="${h0.act}" ${attrs(h0.data)}>${h0.label}</button>` : ''}<button class="link" style="color:var(--tx)" data-act="coach">${hints.length > 1 ? 'Alle ' + hints.length + ' Hinweise' : 'Coach öffnen'}</button></div></div>
   <div class="block"><div class="row between"><h2>Weg zu ${fmt(S.settings.goalW, 1)} kg</h2><button class="link" data-act="addWeight">Eintragen</button></div>
@@ -1605,12 +1816,16 @@ function vBody() {
 function vMurmel() {
   const A = analyze(), rk = A.rank, egg = todayEgg(), m = A.marble, n = m.veins.length;
   const recs = A.sess.flatMap(x => x.prList.map(id => ({ id, t: x.s.start, p: (A.series[id] || []).find(q => q.sid === x.s.id) }))).reverse().slice(0, 6);
-  const wks = A.weekList.slice(-8).reverse(), st = { met: 'Ziel erreicht', joker: 'Joker eingesetzt', open: 'läuft noch', miss: 'verpasst' };
-  return `<h1>${rk.r.n}${rk.stars ? ', ' + rk.stars + (rk.stars > 1 ? ' Sterne' : ' Stern') : ''}</h1>
-  <div id="roll" class="marble">${marbleSVG(rk.i, { pct: rk.pct, veins: m.veins, rot: Roll.rot, deco: egg && egg.deco })}</div>
+  const wks = A.weekList.slice(-8).reverse(), st = { met: 'Ziel erreicht', joker: 'Joker eingesetzt', open: 'läuft noch', miss: 'verpasst', pause: 'Pause' };
+  const head = `<div style="margin:10px 0 4px">${seg('murmel', [['grow', 'Murmel'], ['run', 'Strecke'], ['coll', 'Sammlung']])}</div>`;
+  if (SUB.murmel === 'run') return `<h1>Strecke</h1>${head}${vRun()}`;
+  if (SUB.murmel === 'coll') return `<h1>Sammlung</h1>${head}${vColl()}`;
+  return `<h1>${rk.r.n}${rk.stars ? ', ' + rk.stars + (rk.stars > 1 ? ' Sterne' : ' Stern') : ''}</h1>${head}
+  <div id="roll" class="marble">${marbleSVG(rk.i, { pct: rk.pct, veins: m.veins, m, scratch: A.scratch, rot: Roll.rot, deco: egg && egg.deco })}</div>
   <p style="margin-top:16px;font-weight:600">${fmt(A.glanz, 0)} Glanz, noch ${fmt(rk.toGo, 0)} bis ${rk.nextName}</p><div class="bar" style="margin-top:10px"><i style="width:${rk.pct * 100}%"></i></div>
-  <p class="mu" style="margin-top:12px">${n ? (n === 1 ? 'Eine Ader für eine Einheit' : n + ' Adern für ' + n + ' Einheiten') + ', jede in der Farbe ihres Tages. Die Murmel wächst bis zum gestrichelten Rand, dann beginnt die nächste.' : 'Jede Einheit legt eine Ader in diese Murmel, in der Farbe ihres Tages.'}</p>
-  <div class="sec"><h2>Dein Regal</h2><div class="shelf">${RANKS.map((r, i) => { const q = A.marbles.find(x => x.i === i); return q ? `<div><div class="marble">${marbleSVG(i, { veins: q.veins })}</div>${r.n.replace('nm', 'n&shy;m')}</div>` : `<div class="off"><b></b>${r.n.replace('nm', 'n&shy;m')}</div>`; }).join('')}</div></div>
+  <p class="mu" style="margin-top:12px">${n ? (n === 1 ? 'Eine Ader für eine Einheit' : n + ' Adern für ' + n + ' Einheiten') + ', jede in der Farbe ihres Tages. Die Murmel wächst bis zum gestrichelten Rand, dann beginnt die nächste.' + (A.scratch ? ' <b>' + (A.scratch > 1 ? A.scratch + ' Kratzer' : 'Ein Kratzer') + ' von verpassten Wochen.</b> Zwei volle Wochen am Stück polieren sie weg.' : '') : 'Jede Einheit legt eine Ader in diese Murmel, in der Farbe ihres Tages.'}</p>
+  <div class="sec"><h2>Muster</h2><div class="list">${[[m.veins.filter(x => x.pr).length, 'Goldadern', 'für Einheiten mit Rekord'], [m.rings || 0, 'Ringe', 'für volle Wochen'], [(m.stars || []).length, 'Sterne', 'für Push, Pull, Legs in Folge'], [(m.marks || []).length, 'Bosszeichen', 'für besiegte Bosse']].map(([c, t, d]) => `<div class="li" style="padding:10px 0"><b style="min-width:28px;font-size:20px">${c}</b><span>${t} <span class="mu">${d}</span></span></div>`).join('')}</div></div>
+  <div class="sec"><h2>Dein Regal</h2><div class="shelf">${RANKS.map((r, i) => { const q = A.marbles.find(x => x.i === i); return q ? `<div><div class="marble">${marbleSVG(i, { veins: q.veins, m: q })}</div>${r.n.replace('nm', 'n&shy;m')}</div>` : `<div class="off"><b></b>${r.n.replace('nm', 'n&shy;m')}</div>`; }).join('')}</div></div>
   <div class="sec"><h2>Serie: ${A.streak} ${A.streak === 1 ? 'Woche' : 'Wochen'}</h2><p class="mu">Eine Woche zählt ab ${A.target} Einheiten. Einmal im Monat rettet dich der Joker${A.jokerThisMonth ? ', er ist noch da' : ', er ist für diesen Monat verbraucht'}. Beste Serie: ${A.bestStreak}.</p>
     ${wks.length ? `<div class="list" style="margin-top:8px">${wks.map(w => `<div class="li"><span class="grow"><span class="t">Woche ab ${fmtDate(fromKey(w.k))}</span><br><span class="mu sm">${w.lifts} von ${A.target} Einheiten, ${st[w.status]}</span></span><b>+${fmt(w.glanz + w.sessGlanz, 0)}</b></div>`).join('')}</div>` : ''}</div>
   <div class="sec"><h2>Letzte Rekorde</h2>${recs.length ? `<div class="list">${recs.map(r => { const ex = S.exercises[r.id]; return `<button class="li" data-act="exDetail" data-id="${r.id}"><span class="grow"><span class="t">${esc(shortName(ex.name))}</span><br><span class="mu sm">${fmtDate(r.t, true)}</span></span><b>${isTime(ex) ? fmt(r.p.e1, 0) + ' s' : fmt(r.p.topW, 2) + ' kg'}</b></button>`; }).join('')}</div>` : '<p class="mu">Sobald du dich in einer Übung steigerst, steht es hier.</p>'}</div>
@@ -1675,7 +1890,7 @@ function renderSession() {
       <div class="grow"><b>${d.editOf ? 'Bearbeiten: ' : ''}${esc(dayTitle(d))}</b> <span class="mu" id="sessClock">${d.editOf ? fmtDate(d.start, true) : fmtDur((Date.now() - d.start) / 1000)}</span></div>
       <button class="iconbtn" data-act="overview" aria-label="Übersicht">${icon('list')}</button>
       <button class="iconbtn" data-act="sessMenu" aria-label="Optionen">${icon('dots')}</button>
-    </div><div class="fx-prog" id="fxProg">${progHTML()}</div></div>
+    </div><div class="fx-prog" id="fxProg">${progHTML()}</div><p class="mu sm" id="duel" style="text-align:center;min-height:20px">${duelLine()}</p></div>
   <div class="fx-track" id="track">${FX.cards.map((g, c) => `<section class="fx-card" id="card-${c}"><div class="fx-in">${cardHTML(c)}</div></section>`).join('')}<section class="fx-card" id="card-${FX.cards.length}"><div class="fx-in">${summaryHTML()}</div></section></div>
   <div class="fx-dock" id="dock"></div>`;
   const tr = $('#track');
@@ -1694,7 +1909,7 @@ function progHTML() {
   return FX.cards.map((g, c) => { const tot = sum(g.map(i => d.ex[i].sets.length)), dn = sum(g.map(i => d.ex[i].sets.filter(s => s.done).length));
     return `<button data-act="go" data-c="${c}" class="${c === FX.cur ? 'cur' : ''}" aria-label="Zu Übung ${c + 1}"><i style="width:${tot ? dn / tot * 100 : 0}%"></i></button>`; }).join('');
 }
-function updateProg() { const p = $('#fxProg'); if (p) p.innerHTML = progHTML(); }
+function updateProg() { const p = $('#fxProg'), d = $('#duel'); if (p) p.innerHTML = progHTML(); if (d) d.innerHTML = duelLine(); }
 function goCard(c) { const tr = $('#track'); if (!tr) return; c = clamp(c, 0, FX.cards.length); tr.scrollTo({ left: c * tr.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); moved(c); }
 function shortName(n) { return String(n).replace(/ \(Zug 2:1\)$/, '').replace(/ (KH|Kabel)$/, ''); }
 const FEEL = ['', 'leicht', 'passt', 'hart'];
@@ -1860,13 +2075,15 @@ function showReport(s, info, gain, rankUp, met, A) {
     return `<div class="li"><span class="grow">${nm(e.id)}</span><span class="${d > 0 ? 'c-day' : d < 0 ? 'c-amber' : 'mu'} sm">${d ? (d > 0 ? '+' : '−') + fmt(Math.abs(d), 2) : 'gleich'}</span><b style="min-width:70px;text-align:right">${fmt(g.w, 2)} kg</b></div>`; }).join('');
   overlay(`<h1 style="font-size:40px;margin-top:14px">${esc(dayTitle(s))} geschafft</h1>
     <p class="mu" style="margin-top:8px">${info.setsDone} Sätze in ${fmtMin(s.end - s.start)}, ${fmt(info.vol, 0)} kg bewegt</p>
-    <div class="marble" style="width:230px;height:230px;margin:24px auto 18px">${marbleSVG(m.i, { veins: m.veins, fresh: true, pct: m === A.marble ? A.rank.pct : 1 })}</div>
+    <div class="marble" style="width:230px;height:230px;margin:24px auto 18px">${marbleSVG(m.i, { veins: m.veins, m, fresh: true, scratch: m === A.marble ? A.scratch : 0, pct: m === A.marble ? A.rank.pct : 1 })}</div>
     <p style="text-align:center;font-size:20px;font-weight:700">+${fmt(gain, 0)} Glanz</p>
     <p class="mu" style="text-align:center;margin-top:4px">${rankUp ? 'Diese Murmel ist fertig und liegt im Regal. Die nächste ist aus ' + A.rank.r.n + '.' : 'Noch ' + fmt(A.rank.toGo, 0) + ' bis ' + A.rank.nextName}</p>
     ${info.prs || met ? `<div class="sec">${info.prs ? `<p><b>${info.prs > 1 ? info.prs + ' Rekorde' : 'Ein Rekord'}:</b> ${info.prList.map(nm).join(', ')}</p>` : ''}${met ? `<p style="margin-top:6px"><b>Wochenziel erreicht.</b> Deine Serie steht bei ${A.streak} ${A.streak === 1 ? 'Woche' : 'Wochen'}.</p>` : ''}</div>` : ''}
+    ${gameReport(s.id)}
     ${nxt ? `<div class="sec"><h2>Nächstes Mal</h2><div class="list">${nxt}</div></div>` : ''}
     <button class="btn pri wide big sec" data-act="closeOver">Fertig</button>`);
-  if (info.prs || rankUp) { confetti(); chime(); buzz([30, 40, 30]); } else beep(880, .15);
+  const gq = A.game && A.game.bySess[s.id] || {};
+  if (info.prs || rankUp || gq.beat != null || gq.got || gq.up) { confetti(); chime(); buzz([30, 40, 30]); } else beep(880, .15);
 }
 
 /* ===================== Timer (rest and plank), drawn into the dock ===================== */
@@ -2399,6 +2616,9 @@ const ACT = {
   sel: el => { const n = { i: +el.dataset.i, j: +el.dataset.j, warm: !!el.dataset.warm }; FX.sel = n; Timer.stop(true); refreshCard(cardOf(n.i)); },
   unsel: () => { FX.sel = null; refreshCard(FX.cur); },
   reopen: el => { const i = +el.dataset.i, e = S.draft.ex[i]; (el.dataset.warm ? e.warm : e.sets)[+el.dataset.j].done = false; FX.sel = null; save(); refreshCard(cardOf(i)); },
+  toRun: () => { VIEW = 'murmel'; SUB.murmel = 'run'; render(); window.scrollTo(0, 0); }, collInfo: el => collSheet(el.dataset.id, el.dataset.up === '1'), pause: () => pauseSheet(),
+  pauseSave: () => { const a = $('#pa').value, z = $('#pb').value; if (!a || !z || z < a) return toast('Bitte Beginn und Ende prüfen'); const l = (S.game.pauses || []).filter(q => q.b && q.b < Date.now()); l.push({ a: fromKey(a), b: fromKey(z) + DAYMS - 1 }); S.game.pauses = l; save(); closeSheet(); render(); toast('Pause gespeichert'); },
+  pauseDel: () => { S.game.pauses = (S.game.pauses || []).filter(q => q.b && q.b < Date.now()); save(); closeSheet(); render(); toast('Pause gelöscht'); },
   figMode: el => { FIGMODE = el.dataset.v; $$('.figbtn button').forEach(b => b.classList.toggle('on', b === el)); figPlay(); },
   stepPos: el => { const id = el.dataset.id; S.exercises[id].step = clamp(stepOf(id) + (+el.dataset.d), 1, 18); save(); const w = el.closest('.stepset'); if (w) w.outerHTML = stepSetHTML(id); const h = $('#howSetup'); if (h) h.innerHTML = '<b>Aufbau:</b> ' + setupOf(id).map(([a, v]) => a + ' ' + esc(v)).join('. ') + '.'; figPlay(); if (S.draft) S.draft.ex.forEach((e, i) => { if (e.id === id && $('#sess').classList.contains('show')) refreshCard(cardOf(i)); }); },
   copyAdopt: () => Copy.adopt(), model: el => { S.settings.model = el.dataset.v; save(); settingsView(); },
@@ -2946,7 +3166,7 @@ async function init() {
   bind(); render(); Backup.daily(); updateBadge();
   if (S.draft && !S.draft.editOf && Date.now() - S.draft.start < 4 * 3600000) openSession();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => { });
-  window.__murmel = { get S() { return S; }, set S(v) { S = v; }, analyze, suggest, cycleState, render, ACT, importCSVText, rankFor, Timer, migrate, exHistory, coachHints, road, ssClash, Copy, Sync, invalidate: () => { _Astamp = -1; }, deloadInfo, nextW, snapW, recapData, Story, Guide, FX };
+  window.__murmel = { get S() { return S; }, set S(v) { S = v; }, analyze, suggest, cycleState, render, ACT, importCSVText, rankFor, Timer, migrate, exHistory, coachHints, road, ssClash, Copy, Sync, newGame, invalidate: () => { _Astamp = -1; }, deloadInfo, nextW, snapW, recapData, Story, Guide, FX };
 }
 document.addEventListener('DOMContentLoaded', init);
 </script>
