@@ -260,6 +260,8 @@ details.fold>div{padding-bottom:22px}
 
 .sbars{display:flex;gap:4px;align-items:flex-end;justify-content:center;height:22px;margin:16px auto 0;max-width:330px}.sbars i{flex:1;max-width:14px;height:100%;border-radius:3px;overflow:hidden}.sbars b{display:block;height:6px;background:#FFD25E;border-bottom:2px solid var(--bg)}.sbars .new{animation:grow .7s .5s var(--ease) both;transform-origin:bottom}@keyframes grow{from{transform:scaleY(0)}}@media (prefers-reduced-motion:reduce){.sbars .new{animation:none}}
 .marble+.sbars{margin:0 auto 18px}
+
+.dockrow{display:flex;gap:10px}.dockrow .dockbtn{flex:1.35;width:auto;font-size:18px}.dockrow .skipb{flex:1}
 </style>
 </head>
 <body>
@@ -277,8 +279,8 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '8.6';
-const PLAN_VERSION = 9;
+const VERSION = '8.7';
+const PLAN_VERSION = 10;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
 const isTestT = t => t <= (num(S.settings.testUntil) || 0);
@@ -356,6 +358,7 @@ const DEFAULT_EX = [
   ['ham', 'Hammer Curl KH', 'Bizeps', 3, 10, 12, 2, 60, 'KH'],
   ['icurl', 'Schrägbank Curl KH', 'Bizeps', 3, 10, 12, 2, 60, 'KH'],
   ['bss', 'Bulgarian Split Squat KH', 'Beine vorn', 3, 8, 12, 2, 90, 'KH'],
+  ['csq', 'Cable Squat', 'Beine vorn', 3, 10, 15, 2.5, 90, 'Kabel'],
   ['gob', 'Goblet Squat KH', 'Beine vorn', 3, 10, 15, 2, 90, 'KH'],
   ['rdl', 'Rumänisches Kreuzheben KH', 'Beine hinten', 3, 8, 12, 2, 120, 'KH'],
   ['clc', 'Beinbeuger Kabel', 'Beine hinten', 3, 10, 15, 2.5, 60, 'Kabel'],
@@ -382,7 +385,7 @@ const DEFAULT_EX = [
 const PLAN = {
   push: [['fbp', 3], ['sdp', 3], ['cfly1', 2], ['clat', 3], ['tpd', 3, 's1'], ['ote', 2, 's1']],
   pull: [['lpd', 3], ['row', 3], ['srow', 2], ['sap', 2, 's1'], ['fp', 2, 's1'], ['icurl', 3, 's2'], ['ccurl', 2, 's2']],
-  legs: [['gob', 3], ['rdl', 3], ['bss', 3], ['clc', 3, 's1'], ['ccr', 2, 's1']],
+  legs: [['csq', 3], ['rdl', 3], ['bss', 3], ['clc', 3, 's1'], ['ccr', 2, 's1']],
   d: [['cflyu', 3], ['lpdc', 3], ['sap', 2], ['clat', 3], ['rfly', 2], ['ham', 2, 's1'], ['tpd', 2, 's1'], ['plk', 2]],
 };
 const defaultDays = () => Object.fromEntries(Object.entries(PLAN).map(([k, v]) => [k, v.map(([id, sets, ss]) => ss ? { id, sets, ss } : { id, sets })]));
@@ -412,7 +415,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 11, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 12, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     settings: {
       name: 'Mauricio', goalW: 85, goalDate: '2027-04-30', model: 'claude-opus-5-6', driveCopy: true, lastCopy: 0, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
@@ -504,6 +507,14 @@ const MIGRATIONS = [
   },
   // 10 -> 11: run with bosses, duel, patterns and collection, starting with the current week.
   s => { s.game = null; s.schema = 11; },
+  // 11 -> 12: squats run on the lower pulley instead of with a dumbbell. An open workout is switched too as long as no squat set is done.
+  s => {
+    if (!s.exercises.csq) s.exercises.csq = defaultExercises().csq;
+    for (const k of Object.keys(s.days || {})) if (Array.isArray(s.days[k]) && !s.days[k].some(x => x && x.id === 'csq')) s.days[k].forEach(x => { if (x && x.id === 'gob') x.id = 'csq'; });
+    const st = w => round(Math.round((num(w) || 0) / 2.5) * 2.5, 1);
+    if (s.draft && s.draft.ex && !s.draft.editOf) s.draft.ex.forEach(e => { if (e.id !== 'gob' || [...(e.sets || []), ...(e.warm || [])].some(x => x.done)) return; e.id = 'csq'; e.ratio = '11'; e.kind = 'new'; e.why = 'Startwert vom Goblet Squat.'; [...(e.sets || []), ...(e.warm || [])].forEach(x => { x.w = st(x.w); }); });
+    s.planV = 10; s.schema = 12;
+  },
 ];
 // A superset needs one setup for the whole round. Pairs that share a station or need a rebuild become single exercises.
 function sanitizeSupersets(days) {
@@ -667,7 +678,7 @@ function suggestBase(exId, before, planned, extra) {
   return base;
 }
 // When a cable exercise replaces a dumbbell exercise, its first weight comes from the dumbbell history. At 2:1 the stack shows double the handle load.
-const REPLACES = { srow: ['dbr', 2], clat: ['lat', 2], cfly1: ['cfly', 1] };
+const REPLACES = { srow: ['dbr', 2], clat: ['lat', 2], cfly1: ['cfly', 1], csq: ['gob', 1] };
 // Double progression. extra is a finished entry that is not saved yet, used to preview the next session right after rating it.
 function suggestCore(exId, before, n, extra) {
   const ex = S.exercises[exId], h = exHistory(exId, before, true); if (extra) h.push(extra);
@@ -676,7 +687,7 @@ function suggestCore(exId, before, n, extra) {
     const tl = exHistory(exId, before).pop();
     if (tl && !isTime(ex) && tl.topW > 0) return mk(tl.topW, ex.min, 'Bisher nur Testwerte. Starte damit und bewerte danach.', 'new');
     const rp = REPLACES[exId], old = rp && exHistory(rp[0], before).pop();
-    if (old && old.topW > 0) return mk(snapW(ex, old.topW * rp[1], 0), ex.min, rp[1] === 1 ? 'Startwert vom beidarmigen Fly. Fühlt es sich zu schwer an, geh eine Stufe runter.' : 'Umgerechnet von der Hantel: ' + fmt(old.topW, 2) + ' kg am Griff sind ' + fmt(old.topW * rp[1], 2) + ' kg am Stack.', 'new');
+    if (old && old.topW > 0) return mk(snapW(ex, old.topW * rp[1], 0), ex.min, exId === 'csq' ? 'Startwert vom Goblet Squat. Fühlt es sich falsch an, ändere ihn einfach.' : rp[1] === 1 ? 'Startwert vom beidarmigen Fly. Fühlt es sich zu schwer an, geh eine Stufe runter.' : 'Umgerechnet von der Hantel: ' + fmt(old.topW, 2) + ' kg am Griff sind ' + fmt(old.topW * rp[1], 2) + ' kg am Stack.', 'new');
     return mk(ex.startW || 0, ex.min, isTime(ex) ? 'Erste Einheit: halte, solange die Form stimmt.' : 'Erste Einheit: wähle ein Gewicht für ' + ex.min + ' bis ' + ex.max + ' saubere Wiederholungen.', 'new');
   }
   const last = h[h.length - 1], prev = h[h.length - 2];
@@ -1004,6 +1015,7 @@ const HOWTO = {
   ham: { use: 'Zwei Hanteln', steps: ['Stehen, Handflächen zueinander, Ellbogen am Körper.', 'Hochcurlen, bis die Unterarme fast senkrecht sind.', 'Zwei Sekunden ablassen, unten ganz strecken.'], tip: 'Kein Schwung.' },
   icurl: { use: 'Bank, zwei Hanteln', steps: ['Zurücklehnen, Schultern bleiben an der Lehne, Arme hängen senkrecht.', 'Handflächen nach vorn, hochcurlen, die Ellbogen bleiben hinten.', 'Unten ganz strecken und die Dehnung spüren.'], tip: 'Deutlich leichter als im Stehen.' },
   bss: { use: 'Bank, zwei Hanteln', steps: ['Fußrücken des hinteren Beins auf die flache Bank legen.', 'Vorderer Fuß einen großen Schritt vor die Bank.', 'Senkrecht nach unten, bis das hintere Knie knapp über dem Boden ist.', 'Über die vordere Ferse hoch. Erst eine Seite fertig, dann wechseln.'], tip: 'Deine Bank ist 45 cm hoch. Zieht es vorn in der Hüfte, nimm den Fuß weiter an die Bankkante oder geh weniger tief.' },
+  csq: { use: 'Unterer Zug, V-Griff', steps: ['Griff unten einhängen, mit beiden Händen vor die Brust nehmen, Blick zum Gerät.', 'Einen großen Schritt zurück, Füße etwas breiter als die Schultern, Zehen leicht nach außen.', 'Tief setzen, bis die Oberschenkel mindestens waagrecht sind. Der Griff bleibt nah an der Brust.', 'Über den ganzen Fuß hochdrücken.'], tip: 'Das Kabel zieht dich nach vorn: Brust aufrecht, Gewicht auf den Fersen. Das Seil geht auch.' },
   gob: { use: 'Eine Hantel', steps: ['Hantel senkrecht vor die Brust, beide Hände unter die oberen Scheiben. Vorher prüfen, dass alles eingerastet ist.', 'Füße etwas breiter als die Schultern, Zehen leicht nach außen.', 'Tief setzen, bis die Oberschenkel mindestens waagrecht sind. Ellbogen innen an den Knien.', 'Über den ganzen Fuß hochdrücken.'], tip: 'Bei 36 kg ist Schluss mit deiner Hantel. Danach langsamer absenken oder mehr Split Squats.' },
   rdl: { use: 'Zwei Hanteln', steps: ['Stehen, Knie leicht gebeugt und so lassen.', 'Hüfte nach hinten schieben, Hanteln gleiten eng an den Beinen nach unten.', 'Stoppen, sobald die Beinrückseite stark zieht, meist knapp unter dem Knie.', 'Mit dem Gesäß nach vorn aufrichten.'], tip: 'Der Rücken bleibt gerade. Tiefer ist nicht besser.' },
   clc: { use: 'Unterer Zug, eine Fußmanschette', steps: ['Manschette am Knöchel befestigen und unten einhängen. Einen Schritt weg, Blick zum Gerät.', 'Am Rahmen festhalten, leicht vorbeugen, Standbein leicht gebeugt.', 'Ferse zum Gesäß ziehen, das Knie bleibt auf gleicher Höhe.', 'Langsam strecken. Erst eine Seite fertig, dann wechseln.'], tip: 'Der Oberschenkel wandert nicht nach vorn mit.' },
@@ -1028,7 +1040,7 @@ const HOWUSE = Object.fromEntries(Object.entries(HOWTO).map(([k, v]) => [k, v.us
 // Cable ratio by manufacturer: middle pulleys and both towers together 1:1, one tower alone 2:1.
 const RATIO = { '21': { short: '2:1', label: 'Seitlich 2:1', f: .5 }, '11': { short: '1:1', label: 'Mitte 1:1', f: 1 } };
 const RATIO_REC = { cfly: '11', icfly: '11', cfly1: '21', cflyu: '21', bay: '21', sap: '11', clat: '21', ccp: '21', pal: '21', srow: '21', fp: '21', ote: '21',
-  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '11', ccr: '11', ccurl: '11', icc: '11', clc: '11' };
+  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '11', ccr: '11', ccurl: '11', icc: '11', clc: '11', csq: '11' };
 const ONE_DB = new Set(['gob', 'hth']);
 // Not possible or not sensible on this equipment. They stay in the history but are not offered any more.
 const RETIRED = new Set(['icc', 'dfly']);
@@ -1038,7 +1050,7 @@ const ONE_SIDE = new Set(['srow', 'clat', 'ccp', 'pal', 'cfly1', 'cflyu', 'bay',
 // Stations. T2 = both towers, T1 = one tower (two T1 exercises fit, one left and one right), O = upper pulley, U = lower pulley, DB = two dumbbells, DB1 = one.
 const STATION = {
   cfly: 'T2', icfly: 'T2', clat: 'T1', ccp: 'T1', pal: 'T1', srow: 'T1', fp: 'T1', ote: 'T1', cfly1: 'T1', cflyu: 'T1', bay: 'T1',
-  lpd: 'O', lpdc: 'O', tpd: 'O', ccr: 'O', sap: 'O', row: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U',
+  lpd: 'O', lpdc: 'O', tpd: 'O', ccr: 'O', sap: 'O', row: 'U', csq: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U',
   fbp: 'DB', ibp: 'DB', sdp: 'DB', lat: 'DB', dfly: 'DB', ifly: 'DB', rfly: 'DB', ham: 'DB', icurl: 'DB', bss: 'DB', rdl: 'DB', calf: 'DB', stp: 'DB', gob: 'DB1', dbr: 'DB1', hth: 'DB1',
 };
 function ssClash(a, b) {
@@ -1078,7 +1090,7 @@ function howSheet(id) {
 const SETUP_RAW = {
   fbp: [['Bank', 'flat']], ibp: [['Bank', 'b25']], sdp: [['Bank', 'b75']], ifly: [['Bank', 'b25']], rfly: [['Bank', 'b45']], icurl: [['Bank', 'b55']], dbr: [['Bank', 'flat']], bss: [['Bank', 'flat']], stp: [['Bank', 'flat'], ['Wand', 'Bank dagegen stellen']], hth: [['Bank', 'flat'], ['Wand', 'Bank dagegen stellen']], calf: [['Stufe', 'Brett oder Stufe']],
   tpd: [['Oberer Zug', 'Seil oder gerade Stange']], lpd: [['Oberer Zug', 'lange Stange'], ['Sitz', 'Beinpolster fest einstellen']], lpdc: [['Oberer Zug', 'V-Griff'], ['Sitz', 'Beinpolster fest einstellen']], ccr: [['Oberer Zug', 'Seil'], ['Boden', 'Matte']], sap: [['Oberer Zug', 'Verlängerungsmetall mit zwei Handmanschetten']],
-  row: [['Unterer Zug', 'V-Griff'], ['Bank', 'flat']], ccurl: [['Unterer Zug', 'gerade Stange']], crdl: [['Unterer Zug', 'gerade Stange']], clc: [['Unterer Zug', 'eine Fußmanschette']],
+  row: [['Unterer Zug', 'V-Griff'], ['Bank', 'flat']], ccurl: [['Unterer Zug', 'gerade Stange']], crdl: [['Unterer Zug', 'gerade Stange']], csq: [['Unterer Zug', 'V-Griff']], clc: [['Unterer Zug', 'eine Fußmanschette']],
   ote: [['Ein Turm', 'Seil']], fp: [['Ein Turm', 'Seil']], srow: [['Ein Turm', 'Einhandgriff'], ['Bank', 'flat']], clat: [['Ein Turm', 'Einhandgriff']], ccp: [['Ein Turm', 'Einhandgriff']], pal: [['Ein Turm', 'Einhandgriff']], cfly1: [['Ein Turm', 'Einhandgriff']], cflyu: [['Ein Turm', 'Einhandgriff']], bay: [['Ein Turm', 'Einhandgriff']],
   cfly: [['Beide Türme', 'je ein Einhandgriff']], icfly: [['Beide Türme', 'je ein Einhandgriff'], ['Bank', 'b25']], plk: [['Boden', 'Matte']],
 };
@@ -1215,6 +1227,7 @@ const FIGS = (() => {
     ham: { m: 'bi', held: 'db', A: stand([1, 33, 1]), B: stand([12, 5, 1]), n: ['Arme lang', 'Oben'] },
     icurl: { m: 'bi', props: [['bench', 122, 55]], held: 'db', A: lie(55, [-2, 33, 1]), B: lie(55, [12, 6, 1]), n: ['Arme hängen senkrecht', 'Oben'] },
     bss: { m: 'bv', props: [['bench', 44, 0]], held: 'db', trail: false, A: ST(98, 62, 6, [0, 32, 1], [114, 107, -1, 6, 0], { l2: [62, 80, -1, -5, 1] }), B: ST(94, 85, 12, [0, 32, 1], [114, 107, -1, 6, 0], { l2: [62, 80, -1, -5, 1] }), n: ['Oben', 'Hinteres Knie knapp über dem Boden'] },
+    csq: { m: 'bv', props: [['low', 172]], cable: [170, 98], held: 'grip', trail: false, A: stand([11, 9, 1]), B: ST(76, 88, 22, [12, 8, 1], [104, 107, -1, 6, 0]), n: ['Stehen, Griff vor der Brust', 'Tief, Brust bleibt aufrecht'] },
     gob: { m: 'bv', held: 'kelch', trail: false, A: stand([11, 4, 1]), B: ST(80, 88, 26, [11, 6, 1], [104, 107, -1, 6, 0]), n: ['Stehen', 'Tief, Ellbogen innen an den Knien'] },
     rdl: { m: 'bh', held: 'db', A: stand([4, 32, 1]), B: ST(82, 66, 70, [1, 32, 1], [102, 107, -1, 6, 0]), n: ['Stehen', 'Hüfte weit hinten'] },
     clc: { m: 'bh', props: [['low', 172]], leg: [170, 98], one: true, A: ST(116, 62, 16, [32, 2, 0], [122, 106, -1, 5, 0], { l2: [114, 107, -1, 6, 0], a2: [32, 2, 0] }), B: ST(116, 62, 16, [32, 2, 0], [94, 82, -1, -1, 6], { l2: [114, 107, -1, 6, 0], a2: [32, 2, 0] }), n: ['Bein lang', 'Ferse zum Gesäß'] },
@@ -1268,13 +1281,13 @@ function figPlay() {
 }
 /* Floor plan of the corner station from above. The back corner is at the top, the room is below. */
 const FLOOR = {
-  M: { lpd: [100, 40, 0], lpdc: [100, 40, 0], tpd: [100, 41, 0], sap: [100, 66, 0], ccr: [100, 48, 0], ccurl: [100, 47, 0], crdl: [100, 52, 0], clc: [100, 50, 0], row: [100, 72, 0, 1] },
+  M: { lpd: [100, 40, 0], lpdc: [100, 40, 0], tpd: [100, 41, 0], sap: [100, 66, 0], ccr: [100, 48, 0], ccurl: [100, 47, 0], crdl: [100, 52, 0], clc: [100, 50, 0], csq: [100, 60, 0], row: [100, 72, 0, 1] },
   T: { fp: [116, 96, 78], srow: [118, 94, 76, 1], clat: [140, 100, 180], ccp: [134, 95, -100], ote: [134, 95, -100], bay: [138, 95, -100], pal: [134, 99, 180], cfly1: [132, 98, 180], cflyu: [132, 98, 180] },
   B: { cfly: [100, 98, 180], icfly: [100, 90, 180, 1] },
 };
 const FLOORTXT = {
   sap: 'Mittig vor den Latzug, gut einen großen Schritt weg, Blick zum Gerät.', lpd: 'Auf dem Sitz, Blick zum Gerät.', lpdc: 'Auf dem Sitz, Blick zum Gerät.', tpd: 'Nah vor den Latzug, etwa einen halben Schritt weg, Blick zum Gerät.', ccr: 'Knien, etwa eine Armlänge weg, Blick zum Gerät.',
-  ccurl: 'Einen kleinen Schritt weg, Blick zum Gerät.', crdl: 'Einen Schritt weg, Blick zum Gerät.', clc: 'Einen Schritt weg, Blick zum Gerät, Hände am Rahmen.', row: 'Bank längs vor die untere Rolle, Blick zum Gerät.',
+  ccurl: 'Einen kleinen Schritt weg, Blick zum Gerät.', crdl: 'Einen Schritt weg, Blick zum Gerät.', clc: 'Einen Schritt weg, Blick zum Gerät, Hände am Rahmen.', csq: 'Einen großen Schritt weg, Blick zum Gerät.', row: 'Bank längs vor die untere Rolle, Blick zum Gerät.',
   fp: 'Vor einen Seitenturm, gut einen großen Schritt weg, Blick zum Turm.', srow: 'Bank längs auf den Turm ausrichten, Kopf zeigt zum Turm.', clat: 'Seitlich neben den Turm, einen kleinen Schritt weg. Es arbeitet der Arm, der vom Turm weg zeigt.', ccp: 'Rücken zum Turm, einen großen Schritt weg.',
   ote: 'Rücken zum Turm, einen Schritt weg, ein Fuß vorn.', bay: 'Rücken zum Turm, einen großen Schritt weg.', pal: 'Seitlich neben den Turm, einen großen Schritt weg.', cfly1: 'Seitlich neben den Turm, einen großen Schritt weg. Es arbeitet der Arm am Turm.', cflyu: 'Seitlich neben den Turm, einen großen Schritt weg. Es arbeitet der Arm am Turm.',
   cfly: 'Mittig zwischen beide Türme, einen Schritt nach vorn, Rücken zum Gerät.', icfly: 'Bank mittig zwischen beide Türme, Kopf zum Gerät.',
@@ -1426,7 +1439,7 @@ const MYTHS = [
   { id: 'zeus', n: 'Zeus', lift: 'sdp' }, { id: 'poseidon', n: 'Poseidon', lift: 'row' },
   { id: 'hades', n: 'Hades', lift: 'rdl' }, { id: 'athene', n: 'Athene', lift: 'fbp' },
   { id: 'medusa', n: 'Medusa', lift: 'lpd' }, { id: 'anubis', n: 'Anubis', lift: 'bss' },
-  { id: 'ra', n: 'Ra', lift: 'gob' }, { id: 'thor', n: 'Thor', lift: 'srow' },
+  { id: 'ra', n: 'Ra', lift: 'csq' }, { id: 'thor', n: 'Thor', lift: 'srow' },
   { id: 'odin', n: 'Odin', lift: 'clc' }, { id: 'loki', n: 'Loki', lift: 'cfly1' },
 ];
 // from and to as [month, day]. A period can run over New Year.
@@ -2138,7 +2151,7 @@ function exSection(i, a, ss) {
     <button class="link" data-act="how" data-id="${e.id}">So geht's</button>
     ${ex.equip === 'Kabel' && !T && !RATIO_REC[e.id] ? leverHTML(i, e) : ''}
     <div class="sets" style="margin-top:4px">${warm.every(w => w.done) ? '' : rows(warm, true)}${rows(e.sets, false)}</div>
-    <div class="row" style="gap:22px"><button class="link" style="color:var(--mu)" data-act="addSet" data-i="${i}">Satz dazu</button>${warm.some(w => !w.done) ? `<button class="link" style="color:var(--mu)" data-act="skipWarm" data-i="${i}">Ohne Aufwärmen</button>` : ''}</div>
+    <div class="row" style="gap:22px"><button class="link" style="color:var(--mu)" data-act="addSet" data-i="${i}">Satz dazu</button>${warm.filter(w => !w.done).length > 1 ? `<button class="link" style="color:var(--mu)" data-act="skipWarm" data-i="${i}">Alle Aufwärmsätze überspringen</button>` : ''}</div>
     ${all && !T && !d.editOf ? `<h3 style="margin-top:14px">Wie war das Gewicht?</h3><div class="effort">${[[1, 'Leicht'], [2, 'Passt'], [3, 'Hart']].map(([v, t]) => `<button data-act="effort" data-i="${i}" data-v="${v}" aria-pressed="${e.effort === v}" class="${e.effort === v ? 'on' : ''}">${t}</button>`).join('')}</div>${e.effort ? `<p style="margin-top:12px">${nextLine(e)}</p>` : ''}` : ''}
   </div>`;
 }
@@ -2196,7 +2209,8 @@ function renderDock() {
     const e = d.ex[n.i], ex = S.exercises[e.id], s = (n.warm ? e.warm : e.sets)[n.j], at = `data-i="${n.i}" data-j="${n.j}"${n.warm ? ' data-warm="1"' : ''}`;
     if (s.done) { dk.innerHTML = '<button class="dockbtn alt" data-act="unsel">Fertig bearbeitet</button>'; return; }
     const name = FX.cards[c].length > 1 ? `<small>${esc(shortName(ex.name))}</small>` : '';
-    dk.innerHTML = quickBar(n) + (isTime(ex) ? `<button class="dockbtn" data-act="plank" ${at}>Timer starten</button>` : `<button class="dockbtn" data-act="done" ${at}>${n.warm ? 'Aufwärmsatz fertig' : 'Satz ' + (n.j + 1) + ' fertig'}${name}</button>`);
+    const skip = n.warm ? `<button class="dockbtn alt skipb" data-act="skipOne" data-i="${n.i}" data-j="${n.j}">Überspringen</button>` : '';
+    dk.innerHTML = quickBar(n) + (skip ? '<div class="dockrow">' + skip : '') + (isTime(ex) ? `<button class="dockbtn" data-act="plank" ${at}>Timer starten</button>` : `<button class="dockbtn" data-act="done" ${at}>${n.warm ? 'Aufwärmsatz fertig' : 'Satz ' + (n.j + 1) + ' fertig'}${name}</button>`) + (skip ? '</div>' : '');
   } else {
     const nx = FX.cards[c + 1];
     dk.innerHTML = `<button class="dockbtn ${FX.cards[c].every(i => isTime(S.exercises[d.ex[i].id]) || d.ex[i].effort || d.editOf) ? '' : 'alt'}" data-act="go" data-c="${c + 1}">${nx ? 'Weiter' : 'Zum Abschluss'}${nx ? `<small>${esc(nx.map(i => shortName(S.exercises[d.ex[i].id].name)).join(' + '))}</small>` : ''}</button>`;
@@ -2812,6 +2826,7 @@ const ACT = {
     toast(old ? 'Hebel ' + RATIO[v].short + ', offene Sätze auf gleiche Last am Griff umgerechnet' : 'Hebel ' + RATIO[v].short);
   },
   effort: el => { const i = +el.dataset.i, e = S.draft.ex[i]; e.effort = +el.dataset.v; save(); refreshCard(cardOf(i)); buzz(10); },
+  skipOne: el => { const i = +el.dataset.i, e = S.draft.ex[i]; e.warm = (e.warm || []).filter((x, j) => j !== +el.dataset.j); FX.sel = null; save(); refreshCard(cardOf(i)); buzz(10); },
   skipWarm: el => { const e = S.draft.ex[+el.dataset.i]; e.warm = []; save(); refreshCard(cardOf(+el.dataset.i)); },
   recap: el => Story.open(el.dataset.mk),
   storyClose: () => Story.close(),
