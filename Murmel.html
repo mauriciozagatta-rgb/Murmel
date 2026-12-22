@@ -279,7 +279,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '8.8';
+const VERSION = '8.9';
 const PLAN_VERSION = 11;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -417,7 +417,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 13, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 14, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     settings: {
       name: 'Mauricio', goalW: 85, goalDate: '2027-04-30', model: 'claude-opus-5-6', driveCopy: true, lastCopy: 0, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
@@ -525,6 +525,13 @@ const MIGRATIONS = [
     const l = s.days && s.days.legs;
     if (Array.isArray(l)) { if (l.every(x => x && old.has(x.id))) s.days.legs = nd.legs; else { const has = new Set(l.map(x => x.id)); l.forEach(x => { if (map[x.id] && !has.has(map[x.id])) { x.id = map[x.id]; delete x.ss; } }); } }
     s.planV = 11; s.schema = 13;
+  },
+  // 13 -> 14: pushdown and curl move to a side tower. Older entries without a lever were done in the middle.
+  s => {
+    const all = [...(s.sessions || []), ...(s.draft && s.draft.ex ? [s.draft] : [])];
+    for (const q of all) for (const e of q.ex || []) if ((e.id === 'tpd' || e.id === 'ccurl') && !e.ratio) e.ratio = '11';
+    if (s.adj) for (const k of ['tpd', 'ccurl', 'csq']) delete s.adj[k];
+    s.schema = 14;
   },
 ];
 // A superset needs one setup for the whole round. Pairs that share a station or need a rebuild become single exercises.
@@ -1003,7 +1010,7 @@ const proteinToday = () => S.protein[dayKey(Date.now())] || 0;
 
 /* ===================== Exercise guides, checked against the real home gym ===================== */
 // Tower steps are guide values. The user sets the real one per exercise (ex.step), which then shows everywhere.
-const STEPS = { fp: [15, 'Stirnhöhe'], srow: [2, 'fast ganz unten'], clat: [1, 'ganz unten'], ccp: [11, 'Brusthöhe'], pal: [8, 'Brusthöhe im Knien'], csq: [1, 'ganz unten'], lex: [1, 'ganz unten'], lcu: [1, 'ganz unten'], ote: [4, 'Kniehöhe'], cfly: [17, 'über Kopfhöhe'], icfly: [1, 'ganz unten'], cfly1: [11, 'Brusthöhe'], cflyu: [2, 'fast ganz unten'], bay: [2, 'fast ganz unten'] };
+const STEPS = { fp: [15, 'Stirnhöhe'], srow: [2, 'fast ganz unten'], clat: [1, 'ganz unten'], ccp: [11, 'Brusthöhe'], pal: [8, 'Brusthöhe im Knien'], csq: [1, 'ganz unten'], lex: [1, 'ganz unten'], lcu: [1, 'ganz unten'], tpd: [18, 'ganz oben'], ccurl: [1, 'ganz unten'], ote: [4, 'Kniehöhe'], cfly: [17, 'über Kopfhöhe'], icfly: [1, 'ganz unten'], cfly1: [11, 'Brusthöhe'], cflyu: [2, 'fast ganz unten'], bay: [2, 'fast ganz unten'] };
 const stepOf = id => (S.exercises[id] && num(S.exercises[id].step) > 0 ? num(S.exercises[id].step) : (STEPS[id] || [0])[0]);
 const stepTxt = id => 'Stufe ' + stepOf(id) + (stepOf(id) === STEPS[id][0] ? ' (' + STEPS[id][1] + ')' : '');
 const BENCH = { flat: 'flach', b25: 'eine Raste über flach (25 Grad)', b45: 'zwei Rasten über flach (45 Grad)', b55: 'drei Rasten über flach (55 Grad)', b75: 'eine Raste unter senkrecht' };
@@ -1014,7 +1021,7 @@ const HOWTO = {
   lat: { use: 'Zwei leichte Hanteln', steps: ['Aufrecht stehen, Arme leicht gebeugt neben dem Körper.', 'Mit den Ellbogen voran seitlich heben, bis die Hände auf Schulterhöhe sind.', 'Zwei bis drei Sekunden ablassen.'], tip: 'Kein Schwung aus der Hüfte.' },
   ifly: { use: 'Bank, zwei leichte Hanteln', steps: ['Hanteln über die obere Brust bringen, Handflächen zueinander, Ellbogen leicht gebeugt.', 'In einem weiten Bogen öffnen, bis die Oberarme auf Schulterhöhe sind.', 'Im gleichen Bogen zurück.'], tip: 'Der Ellbogenwinkel bleibt gleich. Leichter anfangen als gedacht.' },
   dfly: { use: 'Bank, zwei leichte Hanteln', steps: ['Nur mit einer Bank, die deine Füße hält.', 'Arme in einem weiten Bogen öffnen und wieder schließen.'], tip: 'Aus der Auswahl genommen, weil für deine Bank keine Fußhalterung angegeben ist.' },
-  tpd: { use: 'Oberer Zug, Seil oder gerade Stange', steps: ['Etwa einen halben Schritt vor den Latzug stellen, leicht vorgebeugt.', 'Ellbogen an die Rippen, Unterarme waagrecht.', 'Nach unten drücken, bis die Arme gestreckt sind. Mit dem Seil die Enden unten auseinanderziehen.', 'Langsam zurück, bis die Unterarme wieder waagrecht sind.'], tip: 'Es bewegt sich nur der Unterarm. Wandern die Ellbogen nach vorn, ist es zu schwer.' },
+  tpd: { use: 'Ein Turm, Seil', steps: ['Etwa einen halben Schritt vor den Turm stellen, Blick zum Turm, leicht vorgebeugt.', 'Ellbogen an die Rippen, Unterarme waagrecht.', 'Nach unten drücken, bis die Arme gestreckt sind. Die Seilenden unten auseinanderziehen.', 'Langsam zurück, bis die Unterarme wieder waagrecht sind.'], tip: 'Es bewegt sich nur der Unterarm. Wandern die Ellbogen nach vorn, ist es zu schwer.' },
   ote: { use: 'Ein Turm, Seil', steps: ['Seil mit beiden Händen greifen, zum Raum drehen, Rücken zum Turm. Die Hände sind hinter dem Kopf.', 'Einen Schritt weg, ein Fuß vorn, Oberkörper gut 20 Grad nach vorn lehnen.', 'Ellbogen zeigen nach vorn. Arme schräg nach vorn oben strecken, nicht senkrecht.', 'Langsam zurück, bis der Trizeps gedehnt ist.'], tip: 'Nach vorn lehnen ist bei dir wichtig: Deine Decke ist 2,30 m hoch, bei senkrechten Armen bist du fast dran.' },
   lpd: { use: 'Latzug mit Sitz, lange Stange', steps: ['Beinpolster so einstellen, dass die Oberschenkel fest sitzen.', 'Stange etwas breiter als schulterbreit im Obergriff.', 'Brust raus, leicht zurücklehnen. Stange zur oberen Brust ziehen, Ellbogen Richtung Hosentaschen.', 'Langsam nach oben, bis die Arme lang sind.'], tip: 'Nie in den Nacken ziehen und nicht mit dem Oberkörper schaukeln.' },
   lpdc: { use: 'Latzug mit Sitz, V-Griff', steps: ['Beinpolster fest einstellen, V-Griff greifen.', 'Leicht zurücklehnen und zur oberen Brust ziehen, Ellbogen eng am Körper.', 'Langsam nach oben, bis die Arme lang sind.'], tip: 'Mit der geraden Stange im Untergriff geht es auch, dann arbeitet der Bizeps mehr mit.' },
@@ -1046,7 +1053,7 @@ const HOWTO = {
   icfly: { use: 'Beide Türme, zwei Einhandgriffe, Bank', steps: ['Bank mittig zwischen beide Türme stellen, auf gleicher Höhe mit den Rollen.', 'Hinlegen, Griffe seitlich, Ellbogen leicht gebeugt.', 'Beide Hände in einem Bogen über der oberen Brust zusammenführen.', 'Langsam öffnen, bis die Oberarme auf Schulterhöhe sind.'], tip: 'Allein ist das Greifen umständlich: erst einen Griff nehmen, hinsetzen, dann den zweiten.' },
   cfly1: { use: 'Ein Turm, Einhandgriff', steps: ['Seitlich neben den Turm, einen großen Schritt weg, Griff in die Hand am Turm.', 'Arm seitlich offen auf Brusthöhe, Ellbogen leicht gebeugt.', 'In einem Bogen vor den Körper ziehen, bis die Hand knapp über die Körpermitte geht.', 'Eine Sekunde anspannen, langsam öffnen. Dann die Seite wechseln.'], tip: 'Einarmig kommst du über die Mitte hinaus, das geht mit beiden Armen nicht. Die Hüfte bleibt gerade.' },
   cflyu: { use: 'Ein Turm, Einhandgriff', steps: ['Seitlich neben den Turm, einen großen Schritt weg, Griff in die Hand am Turm.', 'Der Arm hängt schräg nach außen unten, Handfläche nach vorn.', 'In einem Bogen schräg nach oben ziehen, bis die Hand vor dem Kinn ist.', 'Kurz halten, langsam zurück. Dann die Seite wechseln.'], tip: 'Trifft die obere Brust. Zieh aus der Brust, nicht mit der Schulter hochziehen.' },
-  ccurl: { use: 'Unterer Zug, gerade Stange', steps: ['Stange im Untergriff, schulterbreit, einen kleinen Schritt zurück.', 'Ellbogen am Körper, hochcurlen.', 'Zwei bis drei Sekunden ablassen, unten ganz strecken.'], tip: 'Nicht zurücklehnen.' },
+  ccurl: { use: 'Ein Turm, gerade Stange', steps: ['Blick zum Turm, Stange im Untergriff, schulterbreit, einen kleinen Schritt zurück.', 'Ellbogen am Körper, hochcurlen.', 'Zwei bis drei Sekunden ablassen, unten ganz strecken.'], tip: 'Nicht zurücklehnen.' },
   bay: { use: 'Ein Turm, Einhandgriff', steps: ['Rücken zum Turm, einen großen Schritt weg, Schrittstellung.', 'Der Arm ist gestreckt und liegt etwas hinter dem Körper.', 'Hochcurlen, der Ellbogen bleibt hinten.', 'Langsam strecken, bis der Bizeps gedehnt ist. Dann die Seite wechseln.'], tip: 'Ersetzt den Schrägbank Kabel Curl: Dort wäre die Stange gegen die Lehne gestoßen.' },
   icc: { use: '', steps: ['Geht an deinem Gerät nicht: Die Stange stößt hinter dir gegen die Lehne.'], tip: 'Nimm stattdessen den Bayesian Curl einarmig.' },
 };
@@ -1054,7 +1061,7 @@ const HOWUSE = Object.fromEntries(Object.entries(HOWTO).map(([k, v]) => [k, v.us
 // Cable ratio by manufacturer: middle pulleys and both towers together 1:1, one tower alone 2:1.
 const RATIO = { '21': { short: '2:1', label: 'Seitlich 2:1', f: .5 }, '11': { short: '1:1', label: 'Mitte 1:1', f: 1 } };
 const RATIO_REC = { cfly: '11', icfly: '11', cfly1: '21', cflyu: '21', bay: '21', sap: '11', clat: '21', ccp: '21', pal: '21', srow: '21', fp: '21', ote: '21',
-  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '11', ccr: '11', ccurl: '11', icc: '11', clc: '11', csq: '21', lex: '21', lcu: '21' };
+  lpd: '11', lpdc: '11', row: '11', crdl: '11', tpd: '21', ccr: '11', ccurl: '21', icc: '11', clc: '11', csq: '21', lex: '21', lcu: '21' };
 const ONE_DB = new Set(['gob', 'hth']);
 // Not possible or not sensible on this equipment. They stay in the history but are not offered any more.
 const RETIRED = new Set(['icc', 'dfly']);
@@ -1063,8 +1070,8 @@ const usable = e => e && !RETIRED.has(e.id);
 const ONE_SIDE = new Set(['srow', 'clat', 'ccp', 'pal', 'cfly1', 'cflyu', 'bay', 'bss', 'stp', 'dbr', 'clc', 'lex']);
 // Stations. T2 = both towers, T1 = one tower (two T1 exercises fit, one left and one right), O = upper pulley, U = lower pulley, DB = two dumbbells, DB1 = one.
 const STATION = {
-  cfly: 'T2', icfly: 'T2', lex: 'T2', lcu: 'T1', csq: 'T1', clat: 'T1', ccp: 'T1', pal: 'T1', srow: 'T1', fp: 'T1', ote: 'T1', cfly1: 'T1', cflyu: 'T1', bay: 'T1',
-  lpd: 'O', lpdc: 'O', tpd: 'O', ccr: 'O', sap: 'O', row: 'U', crdl: 'U', clc: 'U', ccurl: 'U', icc: 'U',
+  cfly: 'T2', icfly: 'T2', lex: 'T2', lcu: 'T1', csq: 'T1', tpd: 'T1', ccurl: 'T1', clat: 'T1', ccp: 'T1', pal: 'T1', srow: 'T1', fp: 'T1', ote: 'T1', cfly1: 'T1', cflyu: 'T1', bay: 'T1',
+  lpd: 'O', lpdc: 'O', ccr: 'O', sap: 'O', row: 'U', crdl: 'U', clc: 'U', icc: 'U',
   fbp: 'DB', ibp: 'DB', sdp: 'DB', lat: 'DB', dfly: 'DB', ifly: 'DB', rfly: 'DB', ham: 'DB', icurl: 'DB', bss: 'DB', rdl: 'DB', calf: 'DB', stp: 'DB', gob: 'DB1', dbr: 'DB1', hth: 'DB1',
 };
 function ssClash(a, b) {
@@ -1103,8 +1110,8 @@ function howSheet(id) {
 // What stands where, per exercise. The training screen compares this with the exercise before and shows only what changes.
 const SETUP_RAW = {
   fbp: [['Bank', 'flat']], ibp: [['Bank', 'b25']], sdp: [['Bank', 'b75']], ifly: [['Bank', 'b25']], rfly: [['Bank', 'b45']], icurl: [['Bank', 'b55']], dbr: [['Bank', 'flat']], bss: [['Bank', 'flat']], stp: [['Bank', 'flat'], ['Wand', 'Bank dagegen stellen']], hth: [['Bank', 'flat'], ['Wand', 'Bank dagegen stellen']], calf: [['Stufe', 'Brett oder Stufe']],
-  tpd: [['Oberer Zug', 'Seil oder gerade Stange']], lpd: [['Oberer Zug', 'lange Stange'], ['Sitz', 'Beinpolster fest einstellen']], lpdc: [['Oberer Zug', 'V-Griff'], ['Sitz', 'Beinpolster fest einstellen']], ccr: [['Oberer Zug', 'Seil'], ['Boden', 'Matte']], sap: [['Oberer Zug', 'Verlängerungsmetall mit zwei Handmanschetten']],
-  row: [['Unterer Zug', 'V-Griff'], ['Bank', 'flat']], ccurl: [['Unterer Zug', 'gerade Stange']], crdl: [['Unterer Zug', 'gerade Stange']], csq: [['Ein Turm', 'V-Griff']], lex: [['Beide Türme', 'je eine Fußmanschette'], ['Bank', 'b75']], lcu: [['Ein Turm', 'beide Fußmanschetten'], ['Bank', 'flat']], clc: [['Unterer Zug', 'eine Fußmanschette']],
+  tpd: [['Ein Turm', 'Seil']], lpd: [['Oberer Zug', 'lange Stange'], ['Sitz', 'Beinpolster fest einstellen']], lpdc: [['Oberer Zug', 'V-Griff'], ['Sitz', 'Beinpolster fest einstellen']], ccr: [['Oberer Zug', 'Seil'], ['Boden', 'Matte']], sap: [['Oberer Zug', 'Verlängerungsmetall mit zwei Handmanschetten']],
+  row: [['Unterer Zug', 'V-Griff'], ['Bank', 'flat']], ccurl: [['Ein Turm', 'gerade Stange']], crdl: [['Unterer Zug', 'gerade Stange']], csq: [['Ein Turm', 'V-Griff']], lex: [['Beide Türme', 'je eine Fußmanschette'], ['Bank', 'b75']], lcu: [['Ein Turm', 'beide Fußmanschetten'], ['Bank', 'flat']], clc: [['Unterer Zug', 'eine Fußmanschette']],
   ote: [['Ein Turm', 'Seil']], fp: [['Ein Turm', 'Seil']], srow: [['Ein Turm', 'Einhandgriff'], ['Bank', 'flat']], clat: [['Ein Turm', 'Einhandgriff']], ccp: [['Ein Turm', 'Einhandgriff']], pal: [['Ein Turm', 'Einhandgriff'], ['Boden', 'Matte']], cfly1: [['Ein Turm', 'Einhandgriff']], cflyu: [['Ein Turm', 'Einhandgriff']], bay: [['Ein Turm', 'Einhandgriff']],
   cfly: [['Beide Türme', 'je ein Einhandgriff']], icfly: [['Beide Türme', 'je ein Einhandgriff'], ['Bank', 'b25']], plk: [['Boden', 'Matte']],
 };
@@ -1231,7 +1238,7 @@ const FIGS = (() => {
     sdp: { m: 'sc', props: [['bench', 122, 75]], held: 'db', A: lie(75, [5, -9, 1]), B: lie(75, [2, -32, 1]), n: ['Auf Höhe der Ohren', 'Oben gestreckt'] },
     lat: { v: 'f', m: 'sc', held: 'db', A: front([4, 31, .3]), B: front([31, 1, .3]), n: ['Unten', 'Schulterhöhe'] },
     dfly: { v: 'fl', m: 'br', props: [['slab']], held: 'db', A: { h: [100, 76], t: 0, a: [28, 7, .6] }, B: { h: [100, 76], t: 0, a: [-6, -31, .6] }, n: ['Weit offen', 'Oben zusammen'] },
-    tpd: { m: 'tr', props: [top(122)], cable: [122, T], held: 'rope', A: stand([14, 10, 1], 0, 8), B: stand([5, 32, 1], 0, 8), n: ['Unterarme waagrecht', 'Arme gestreckt'] },
+    tpd: { m: 'tr', props: [['tower', 128, 18]], cable: [126, stepY(18)], held: 'rope', A: stand([14, 10, 1], 0, 8), B: stand([5, 32, 1], 0, 8), n: ['Unterarme waagrecht', 'Arme gestreckt'] },
     ote: { m: 'tr', props: [['tower', 38, 4]], cable: [38, stepY(4)], held: 'rope', A: stand([-7, -14, 1], split, 24), B: stand([24, -22, 1], split, 24), n: ['Hände hinter dem Kopf', 'Schräg nach vorn oben gestreckt'] },
     lpd: { m: 'ru', props: [top(112), ['box', 78, 86, 26]], cable: [112, T], held: 'bar', A: ST(92, 79, -8, [18, -28, .4], [118, 107, -1, 6, 0]), B: ST(92, 79, -18, [15, 3, 1], [118, 107, -1, 6, 0]), n: ['Arme lang', 'Stange an der oberen Brust'] },
     row: { m: 'ru', props: [['low', 172], ['bench', 74, 0]], cable: [170, 98], held: 'bar', A: ST(74, 78, 8, [32, 7, 1], [116, 100, -1, 3, -5]), B: ST(74, 78, -4, [4, 22, 1], [116, 100, -1, 3, -5]), n: ['Arme lang', 'Griff am Bauchnabel'] },
@@ -1261,7 +1268,7 @@ const FIGS = (() => {
     cfly1: { v: 'f', lin: true, m: 'br', props: [['tower', 174, 11]], cable: [172, stepY(11)], held: 'grip', one: 'R', A: front([31, 6, .3]), B: front([-17, 12, .4]), n: ['Arm seitlich offen', 'Hand vor der Körpermitte'] },
     cflyu: { v: 'f', lin: true, m: 'br', props: [['tower', 174, 2]], cable: [172, stepY(2)], held: 'grip', one: 'R', A: front([22, 24, .2]), B: front([-15, -4, .4]), n: ['Hand unten außen', 'Hand vor dem Kinn'] },
     srow: { m: 'ru', props: [['tower', 184, 2], ['bench', 102, 0]], cable: [182, stepY(2)], held: 'grip', A: ST(78, 58, 80, [23, 23, 1], [74, 107, -1, 6, 0], { l2: [55, 81, 1, -7, 1], a2: [4, 31, .5] }), B: ST(78, 58, 80, [-18, 12, 1], [74, 107, -1, 6, 0], { l2: [55, 81, 1, -7, 1], a2: [4, 31, .5] }), n: ['Arm lang nach vorn', 'Griff an der Hüfte'] },
-    ccurl: { m: 'bi', props: [['low', 158]], cable: [156, 98], held: 'bar', A: stand([4, 32, 1]), B: stand([12, 5, 1]), n: ['Arme lang', 'Oben'] },
+    ccurl: { m: 'bi', props: [['tower', 158, 1]], cable: [156, stepY(1)], held: 'bar', A: stand([4, 32, 1]), B: stand([12, 5, 1]), n: ['Arme lang', 'Oben'] },
     bay: { m: 'bi', props: [['tower', 38, 2]], cable: [40, stepY(2)], held: 'grip', one: true, A: stand([-12, 30, 1], split, 6), B: stand([8, 5, 1], split, 6), n: ['Arm hinter dem Körper', 'Oben'] },
   };
   for (const k of Object.keys(G)) { G[k].v = G[k].v || 's'; G[k].props = G[k].props || []; }
@@ -1297,13 +1304,13 @@ function figPlay() {
 }
 /* Floor plan of the corner station from above. The back corner is at the top, the room is below. */
 const FLOOR = {
-  M: { lpd: [100, 40, 0], lpdc: [100, 40, 0], tpd: [100, 41, 0], sap: [100, 66, 0], ccr: [100, 48, 0], ccurl: [100, 47, 0], crdl: [100, 52, 0], clc: [100, 50, 0], row: [100, 72, 0, 1] },
-  T: { csq: [112, 97, 78], lex: [138, 95, -100], lcu: [106, 98, -100, 1], fp: [116, 96, 78], srow: [118, 94, 76, 1], clat: [140, 100, 180], ccp: [134, 95, -100], ote: [134, 95, -100], bay: [138, 95, -100], pal: [134, 99, 180], cfly1: [132, 98, 180], cflyu: [132, 98, 180] },
+  M: { lpd: [100, 40, 0], lpdc: [100, 40, 0], sap: [100, 66, 0], ccr: [100, 48, 0], crdl: [100, 52, 0], clc: [100, 50, 0], row: [100, 72, 0, 1] },
+  T: { tpd: [142, 91, 78], ccurl: [134, 93, 78], csq: [112, 97, 78], lex: [138, 95, -100], lcu: [106, 98, -100, 1], fp: [116, 96, 78], srow: [118, 94, 76, 1], clat: [140, 100, 180], ccp: [134, 95, -100], ote: [134, 95, -100], bay: [138, 95, -100], pal: [134, 99, 180], cfly1: [132, 98, 180], cflyu: [132, 98, 180] },
   B: { cfly: [100, 98, 180], icfly: [100, 90, 180, 1] },
 };
 const FLOORTXT = {
-  sap: 'Mittig vor den Latzug, gut einen großen Schritt weg, Blick zum Gerät.', lpd: 'Auf dem Sitz, Blick zum Gerät.', lpdc: 'Auf dem Sitz, Blick zum Gerät.', tpd: 'Nah vor den Latzug, etwa einen halben Schritt weg, Blick zum Gerät.', ccr: 'Knien, etwa eine Armlänge weg, Blick zum Gerät.',
-  ccurl: 'Einen kleinen Schritt weg, Blick zum Gerät.', crdl: 'Einen Schritt weg, Blick zum Gerät.', clc: 'Einen Schritt weg, Blick zum Gerät, Hände am Rahmen.', csq: 'Vor einen Seitenturm, einen großen Schritt weg, Blick zum Turm.', lex: 'Rücken zum Turm, einen Schritt weg. Rechtes Bein am rechten Turm, linkes am linken.', lcu: 'Bank längs auf den Turm ausrichten, die Füße zeigen zum Turm.', row: 'Bank längs vor die untere Rolle, Blick zum Gerät.',
+  sap: 'Mittig vor den Latzug, gut einen großen Schritt weg, Blick zum Gerät.', lpd: 'Auf dem Sitz, Blick zum Gerät.', lpdc: 'Auf dem Sitz, Blick zum Gerät.', tpd: 'Nah vor einen Seitenturm, etwa einen halben Schritt weg, Blick zum Turm.', ccr: 'Knien, etwa eine Armlänge weg, Blick zum Gerät.',
+  ccurl: 'Vor einen Seitenturm, einen kleinen Schritt weg, Blick zum Turm.', crdl: 'Einen Schritt weg, Blick zum Gerät.', clc: 'Einen Schritt weg, Blick zum Gerät, Hände am Rahmen.', csq: 'Vor einen Seitenturm, einen großen Schritt weg, Blick zum Turm.', lex: 'Rücken zum Turm, einen Schritt weg. Rechtes Bein am rechten Turm, linkes am linken.', lcu: 'Bank längs auf den Turm ausrichten, die Füße zeigen zum Turm.', row: 'Bank längs vor die untere Rolle, Blick zum Gerät.',
   fp: 'Vor einen Seitenturm, gut einen großen Schritt weg, Blick zum Turm.', srow: 'Bank längs auf den Turm ausrichten, Kopf zeigt zum Turm.', clat: 'Seitlich neben den Turm, einen kleinen Schritt weg. Es arbeitet der Arm, der vom Turm weg zeigt.', ccp: 'Rücken zum Turm, einen großen Schritt weg.',
   ote: 'Rücken zum Turm, einen Schritt weg, ein Fuß vorn.', bay: 'Rücken zum Turm, einen großen Schritt weg.', pal: 'Kniend seitlich neben dem Turm, einen großen Schritt weg.', cfly1: 'Seitlich neben den Turm, einen großen Schritt weg. Es arbeitet der Arm am Turm.', cflyu: 'Seitlich neben den Turm, einen großen Schritt weg. Es arbeitet der Arm am Turm.',
   cfly: 'Mittig zwischen beide Türme, einen Schritt nach vorn, Rücken zum Gerät.', icfly: 'Bank mittig zwischen beide Türme, Kopf zum Gerät.',
@@ -2147,7 +2154,7 @@ function setupHTML(c) {
   for (let k = 0; k < c; k++) for (const i of FX.cards[k]) for (const [slot, v] of setupOf(d.ex[i].id)) have[slot] = v;
   for (const i of FX.cards[c]) {
     const id = d.ex[i].id, ex = S.exercises[id]; if (!ex) continue;
-    for (const [slot, v] of setupOf(id)) need.push([slot, v, have[slot] === v]);
+    for (const [slot, v] of setupOf(id)) need.push([slot === 'Ein Turm' && need.some(n => n[0] === slot) ? 'Anderer Turm' : slot, v, have[slot] === v]);
     const w = num((d.ex[i].sets.find(s => !s.done) || d.ex[i].sets[0] || {}).w);
     if (ex.equip === 'KH') need.push(['Hanteln', (ONE_DB.has(id) ? 'eine' : 'zwei') + (w > 0 ? ' mit ' + fmt(w, 2) + ' kg' : ''), false]);
   }
