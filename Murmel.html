@@ -298,7 +298,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '9.0';
+const VERSION = '9.1';
 const PLAN_VERSION = 11;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -933,8 +933,6 @@ function coachHints() {
   }
   const R = road();
   if (R.tr && A.avg7 && R.left > 0 && -R.tr.perWeek > A.avg7 * .01) add('Du verlierst ' + fmt(-R.tr.perWeek, 2) + ' kg pro Woche, das ist mehr als 1 % deines Gewichts. Iss etwas mehr, damit die Kraft bleibt.');
-  const pd = Array.from({ length: 7 }, (_, i) => S.protein[dayKey(Date.now() - (i + 1) * DAYMS)] || 0).filter(v => v > 0), pa = pd.length ? sum(pd) / pd.length : 0;
-  if (pd.length >= 3 && pa < S.settings.proteinTarget * .75) add('Im Schnitt ' + fmt(pa, 0) + ' g Protein an den letzten eingetragenen Tagen. Ziel sind ' + S.settings.proteinTarget + ' g, im Defizit schützt das deine Muskeln.', 'protein', 'Eintragen');
   const ups = dayEntries(nxt).filter(x => { const g = suggest(x.id, undefined, x.sets); return g.kind === 'up' && !isTime(S.exercises[x.id]); }).map(x => shortName(S.exercises[x.id].name));
   if (ups.length && !DL.active) add((ups.length === 1 ? ups[0] + ' geht' : ups.slice(0, -1).join(', ') + ' und ' + ups[ups.length - 1] + ' gehen') + ' beim nächsten ' + DAYMETA[nxt].name + ' hoch.');
   if (A.list.length >= 6) {
@@ -2002,7 +2000,7 @@ function coachLines(A) {
   }
   if (open > 0 && L.days >= 1) out.push(open === 1 ? 'Eine Einheit noch bis zum Wochenziel. Das lässt du nicht liegen.' : 'Noch ' + open + ' Einheiten diese Woche. Rechne selbst.');
   if (open <= 0) out.push('Wochenziel steht. Alles ab hier ist Kür.');
-  const h = coachHints()[0]; if (h) out.push(h.t);
+  const h = coachHints()[0]; if (h) out.push(h.t + (h.act === 'deloadStart' ? ' Starten kannst du sie in den Einstellungen.' : ''));
   if (A.scratch) out.push(A.scratch > 1 ? 'Die Kratzer polierst du mit zwei vollen Wochen weg. Ich warte.' : 'Der Kratzer geht mit zwei vollen Wochen weg. Ich warte.');
   out.push(pick(['Knie wackelt? Gewicht runter. Sofort.', 'Letzte Wiederholung unsauber? Dann zählt sie nicht.', 'Ablassen ist auch Training. Langsam.', 'Schmerz ist kein Ehrgeiz. Da hören wir auf.'], 'form'));
   return out;
@@ -2222,11 +2220,11 @@ function planRows(day) {
 }
 function vHome() {
   const A = analyze(), egg = todayEgg(), d = S.draft, day = d ? d.day : A.cyc.next, dm = dayMeta(day), name = d ? dayTitle(d) : dm.name;
-  const wk = A.weeks[A.nowWk] || { lifts: 0, cardio: 0 }, hints = coachHints(), h0 = hints[0], R = road();
+  const wk = A.weeks[A.nowWk] || { lifts: 0, cardio: 0 }, R = road();
   const today = dayKey(Date.now()), ws = weekStart(Date.now()), doneToday = A.list.filter(s => dayKey(s.start) === today).pop();
   const week = Array.from({ length: 7 }, (_, i) => { const k = dayKey(ws + i * DAYMS + 3 * 3600000), s = A.list.find(x => dayKey(x.start) === k), c = S.cardio.some(x => dayKey(x.t) === k);
     return `<div class="${k === today ? 'now' : ''}"><i style="${s ? `background:var(--${dayMeta(s.day).col});border-color:var(--${dayMeta(s.day).col})` : c ? 'border-color:var(--amber)' : ''}"></i>${WD[(i + 1) % 7]}</div>`; }).join('');
-  const prot = proteinToday(), pt = S.settings.proteinTarget || 150, recapMk = prevMonthKey();
+  const recapMk = prevMonthKey();
   const showRecap = new Date().getDate() <= 10 && A.list.some(s => dayKey(s.start).startsWith(recapMk));
   const pts = avgPoints(A.body.filter(b => b.t > Date.now() - 60 * DAYMS));
   return `
@@ -2241,23 +2239,14 @@ function vHome() {
   <div class="block" style="margin-top:20px"><div class="row between"><h2>Diese Woche</h2><span class="mu">${wk.lifts} von ${A.target}</span></div><div class="week">${week}</div>
     <p class="mu sm" style="margin-top:12px">${A.streak ? 'Serie: ' + A.streak + (A.streak === 1 ? ' Woche' : ' Wochen') + ' am Stück.' : 'Mit ' + A.target + ' Einheiten startet deine Serie.'}${A.streak && A.jokerThisMonth ? ' Dein Monatsjoker ist noch da.' : ''}</p></div>
   ${A.game ? `<div class="block">${bossHTML(A.game, true)}</div>` : ''}
-  <div class="block"><h2>Coach</h2>${h0 ? `<p>${esc(h0.t)}</p>` : '<p class="mu">Alles im Plan.</p>'}<div class="row" style="gap:22px;flex-wrap:wrap">${h0 && h0.act ? `<button class="link" data-act="${h0.act}" ${attrs(h0.data)}>${h0.label}</button>` : ''}<button class="link" style="color:var(--tx)" data-act="coach">${hints.length > 1 ? 'Alle ' + hints.length + ' Hinweise' : 'Coach öffnen'}</button></div></div>
   <div class="block"><div class="row between"><h2>Weg zu ${fmt(S.settings.goalW, 1)} kg</h2><button class="link" data-act="addWeight">Eintragen</button></div>
     ${A.avg7 != null ? `<button style="width:100%;text-align:left" data-act="road"><span class="row" style="align-items:flex-end;margin:6px 0 10px"><span><span class="num" style="font-size:44px">${fmt(A.avg7, 1)}</span> kg</span><span class="grow">${spark(pts)}</span></span></button>` : ''}
-    <p class="mu sm">${R.text}</p>
-    <div class="row between" style="margin-top:20px"><button data-act="protein" style="text-align:left"><b>Protein ${prot} g</b> <span class="mu">von ${pt} g</span></button><span class="row" style="gap:8px">${[20, 30].map(g => `<button class="chip" data-act="protAdd" data-g="${g}" aria-label="${g} Gramm Protein dazu">+${g}</button>`).join('')}</span></div>
-    <div class="bar" style="margin-top:10px"><i style="width:${Math.min(100, prot / pt * 100)}%"></i></div></div>
+    <p class="mu sm">${R.text}</p></div>
   ${showRecap ? `<div class="block"><h2>Dein ${monthName(recapMk).split(' ')[0]}</h2><button class="link" data-act="recap" data-mk="${recapMk}">Monatsrückblick ansehen</button></div>` : ''}`;
 }
 function nextCardio() {
   const last = S.cardio.slice().sort((a, b) => b.t - a.t)[0];
   return !last || last.kind === 'B' ? { kind: 'A', name: 'Session A', incl: 5.5, min: 25 } : { kind: 'B', name: 'Session B', incl: 9, min: 28 };
-}
-function coachPanel() {
-  const hs = coachHints();
-  sheet(`<h2>Coach</h2>${hs.length ? hs.map(h => `<div style="padding:14px 0;border-bottom:1px solid var(--s3)"><p>${esc(h.t)}</p>${h.act ? `<button class="link" data-act="${h.act}" ${attrs(h.data)}>${h.label}</button>` : ''}</div>`).join('') : '<p class="mu" style="margin-top:10px">Keine Hinweise. Trainier wie vorgeschlagen.</p>'}
-  <button class="btn pri wide" style="margin-top:18px" data-act="coachAI">Claude nach deinem Stand fragen</button>
-  <div class="grid2" style="margin-top:10px"><button class="btn ghost" data-act="builder">Einheit bauen</button><button class="btn ghost" data-act="formCheck">Technik prüfen</button></div>`);
 }
 function planSwapSheet(day, id) {
   const es = S.days[day], x = es.find(q => q.id === id); if (!x) return;
@@ -2318,7 +2307,6 @@ function vBody() {
       ${R.left > 0 ? `<p style="margin-top:8px;font-weight:600">Noch ${fmt(R.left, 1)} kg bis ${fmt(S.settings.goalW, 1)} kg</p>` : ''}<p class="mu" style="margin-top:6px">${R.text}</p></div>
     <button class="btn pri wide" style="margin-top:18px" data-act="addWeight">Messung eintragen</button>
     ${b.length ? `<div class="sec">${roadChart()}</div>` : ''}
-    <div class="sec"><div class="row between"><h2>Protein</h2><button class="link" data-act="protein">Eintragen</button></div>${Object.values(S.protein).some(x => x > 0) ? proteinBars(130) : '<p class="mu">Noch nichts eingetragen. Ziel sind ' + S.settings.proteinTarget + ' g am Tag.</p>'}</div>
     ${wa.length >= 2 ? `<div class="sec"><h2>Taille</h2>${lineChart([{ pts: wa.map(x => [x.t, x.cm]), color: 'var(--tx)', dots: true, hover: p => fmt(p[1], 1) + ' cm' }], { h: 140, idle: 'Zuletzt ' + fmt(wa[wa.length - 1].cm, 1) + ' cm.' })}</div>` : ''}
     ${b.length ? `<details class="fold sec"><summary>Alle Messungen<small>${b.length}</small></summary><div class="list">${b.slice().reverse().slice(0, 60).map(x => `<button class="li" data-act="delBody" data-t="${x.t}"><span class="grow">${fmtDate(x.t, true)}</span><span class="mu sm">${x.fat ? fmt(x.fat, 1) + ' % Fett' : ''}</span><b style="min-width:70px;text-align:right">${fmt(x.w, 1)} kg</b></button>`).join('')}<p class="mu sm">Tippe auf eine Messung, um sie zu löschen.</p></div></details>` : ''}
     <button class="link" data-act="importCsv">CSV von RENPHO importieren</button>`;
@@ -2745,20 +2733,20 @@ function settingsView() {
   const tog = (k, l) => `<button class="li" data-act="toggle" data-k="${k}" aria-pressed="${!!st[k]}"><span class="grow">${l}</span><span class="${st[k] ? 'c-day' : 'mu'}">${st[k] ? 'an' : 'aus'}</span></button>`;
   const url = location.origin + location.pathname + '#rec=SCORE&hrv=HRV&sleep=SCHLAF', opus = st.model !== 'claude-sonnet-5-6';
   overlay(`<div class="row"><button class="iconbtn" data-act="closeOver" aria-label="Zurück" style="margin-left:-12px">${icon('back')}</button><h1 style="font-size:28px">Einstellungen</h1></div><div style="margin-top:16px">
-  ${fold('goal', 'Ziele', fmt(st.goalW, 1) + ' kg, ' + st.weeklyTarget + ' pro Woche', `${f('name', 'Name')}<div class="grid2">${f('goalW', 'Zielgewicht in kg', 1, 'decimal')}${f('goalDate', 'Zieltermin', 0, '', 'date')}</div><div class="grid2">${f('weeklyTarget', 'Einheiten pro Woche', 1, 'numeric')}${f('proteinTarget', 'Protein pro Tag in g', 1, 'numeric')}</div>${f('cardioTarget', 'Laufband pro Woche', 1, 'numeric')}`)}
+  ${fold('goal', 'Ziele', fmt(st.goalW, 1) + ' kg, ' + st.weeklyTarget + ' pro Woche', `${f('name', 'Name')}<div class="grid2">${f('goalW', 'Zielgewicht in kg', 1, 'decimal')}${f('goalDate', 'Zieltermin', 0, '', 'date')}</div><div class="grid2">${f('weeklyTarget', 'Einheiten pro Woche', 1, 'numeric')}${f('cardioTarget', 'Laufband pro Woche', 1, 'numeric')}</div>`)}
   ${fold('plan', 'Trainingsplan', 'Push, Pull, Legs, Bonus', `<p class="mu sm">Tippe auf die Satzzahl, um sie zu ändern. "Koppeln" verbindet eine Übung mit der nächsten zum Supersatz.</p>
     ${PLAN_DAYS.map(k => `<div style="margin-top:22px"><div class="row between"><h2 class="c-${DAYMETA[k].col}">${DAYMETA[k].name}</h2><button class="chip" data-act="dayAdd" data-day="${k}">Übung dazu</button></div>
       ${(S.days[k] || []).map((x, j) => { const e = S.exercises[x.id]; if (!e) return ''; return `<div class="li" style="flex-wrap:wrap;gap:4px 10px"><button class="chip" data-act="daySets" data-day="${k}" data-j="${j}" aria-label="${x.sets} Sätze, ändern">${x.sets} ×</button><button class="grow" style="text-align:left" data-act="editEx" data-id="${x.id}"><span class="t">${esc(shortName(e.name))}</span><br><span class="mu sm">${e.min} bis ${e.max}${isTime(e) ? ' s' : ''}, ${e.rest} s Pause</span></button>
       <span class="row" style="width:100%;gap:18px"><button class="link sm" style="color:${x.ss ? 'var(--day)' : 'var(--mu)'};min-height:36px" data-act="daySS" data-day="${k}" data-j="${j}">${x.ss ? 'Supersatz lösen' : 'Koppeln'}</button><button class="link sm" style="color:var(--mu);min-height:36px" data-act="planSwap" data-day="${k}" data-id="${x.id}">Tauschen</button><button class="link sm" style="color:var(--mu);min-height:36px" data-act="dayMove" data-day="${k}" data-j="${j}" data-d="-1">Nach oben</button><button class="link sm" style="color:var(--mu);min-height:36px" data-act="dayDel" data-day="${k}" data-j="${j}">Entfernen</button></span></div>`; }).join('')}</div>`).join('')}
     <button class="btn wide" style="margin-top:18px" data-act="askPlanReset">Auf den Standardplan zurücksetzen</button>`)}
   ${fold('gear', 'Hanteln und Kabelzug', '', `<label class="lb" for="dbW">Hanteln in kg, mit Leerzeichen getrennt</label><input class="f" id="dbW" value="${esc((st.dbW || []).map(deN).join(' '))}"><div class="grid2">${f('cableStep', 'Kabel, Schritt in kg', 1, 'decimal')}${f('cableMax', 'Kabel, höchstens kg', 1, 'decimal')}</div><button class="btn wide" style="margin-top:12px" data-act="saveDb">Hanteln speichern</button>`)}
-  ${fold('phase', 'Leichte Woche und Testphase', DL.active ? 'noch ' + DL.left + ' Tage' : '', `<p>${DL.active ? 'Die leichte Woche läuft noch ' + DL.left + ' Tage.' : 'Eine leichte Woche hat halbe Sätze bei etwa 90 %. Der Coach schlägt sie nach fünf Trainingswochen vor.'}</p><button class="btn wide" style="margin-top:12px" data-act="${DL.active ? 'deloadEnd' : 'deloadStart'}">${DL.active ? 'Leichte Woche beenden' : 'Leichte Woche starten'}</button>
+  ${fold('phase', 'Leichte Woche und Testphase', DL.active ? 'noch ' + DL.left + ' Tage' : '', `<p>${DL.active ? 'Die leichte Woche läuft noch ' + DL.left + ' Tage.' : 'Eine leichte Woche hat halbe Sätze bei etwa 90 %. Murmel schlägt sie nach fünf Trainingswochen vor.'}</p><button class="btn wide" style="margin-top:12px" data-act="${DL.active ? 'deloadEnd' : 'deloadStart'}">${DL.active ? 'Leichte Woche beenden' : 'Leichte Woche starten'}</button>
     <p style="margin-top:22px">${num(st.testUntil) > 0 ? 'Einheiten bis ' + fmtDate(st.testUntil, true) + ' zählen als Testphase. Sie stehen im Verlauf, aber die Vorschläge rechnen nicht damit.' : 'Keine Testphase, alle Einheiten zählen für die Vorschläge.'}</p><div class="grid2" style="margin-top:12px"><button class="btn" data-act="testNow">Test bis jetzt</button><button class="btn" data-act="testOff">Aufheben</button></div>`)}
   ${fold('drive', 'Google Drive', st.lastSync ? relDay(st.lastSync) : 'nicht verbunden', `<p class="mu sm">Sichert deine Daten in deinem Drive. Zusätzlich liegt im Ordner "Murmel" eine lesbare Kopie (murmel-data.json), damit Claude im Chat deine Einheiten auswerten kann.</p>${f('driveClientId', 'OAuth Client-ID')}
     <button class="btn pri wide" style="margin-top:12px" data-act="syncNow">Jetzt synchronisieren</button><p class="mu sm" id="syncInfo" style="margin-top:10px">${st.lastSync ? 'Zuletzt ' + relDay(st.lastSync) + ' um ' + fmtTime(st.lastSync) + '.' : 'Noch nie synchronisiert.'}${st.lastCopy ? ' Kopie für Claude: ' + relDay(st.lastCopy) + '.' : ''}</p>
     <div class="list">${tog('autoSync', 'Automatisch hochladen')}${tog('driveCopy', 'Kopie für Claude anlegen')}</div>
     <button class="btn wide" style="margin-top:10px" data-act="archList">Alte Daten im Drive suchen</button>${S.archive ? `<p class="mu sm" style="margin-top:10px">${Object.keys(S.archive.best || {}).length} alte Bestwerte geladen.</p><button class="link" data-act="archClear">Alte Bestwerte entfernen</button>` : ''}`)}
-  ${fold('ai', 'Claude in der App', getKey() ? (opus ? 'Opus 5.6' : 'Sonnet 5.6') : 'kein Schlüssel', `<label class="lb" for="apiKey" style="margin-top:0">Anthropic API-Schlüssel</label><input class="f" type="password" id="apiKey" value="${esc(getKey())}" placeholder="sk-ant-…"><button class="btn wide" style="margin-top:10px" data-act="saveKey">Schlüssel speichern</button><p class="mu sm" style="margin-top:10px">Der Schlüssel bleibt auf diesem Gerät. Er gilt für Coach, Einheiten bauen, Technik prüfen, Fotovergleich und Tagebuch.</p>
+  ${fold('ai', 'Claude in der App', getKey() ? (opus ? 'Opus 5.6' : 'Sonnet 5.6') : 'kein Schlüssel', `<label class="lb" for="apiKey" style="margin-top:0">Anthropic API-Schlüssel</label><input class="f" type="password" id="apiKey" value="${esc(getKey())}" placeholder="sk-ant-…"><button class="btn wide" style="margin-top:10px" data-act="saveKey">Schlüssel speichern</button><p class="mu sm" style="margin-top:10px">Der Schlüssel bleibt auf diesem Gerät. Er gilt für Einheiten bauen, Technik prüfen, Fotovergleich und Tagebuch.</p>
     <p class="lb">Modell</p><div class="effort">${[['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6, günstiger']].map(([m, l]) => `<button data-act="model" data-v="${m}" class="${(m === 'claude-opus-5-6') === opus ? 'on' : ''}">${l}</button>`).join('')}</div>`)}
   ${fold('cal', 'Termine und Erholung', '', `<p class="mu sm">Erstellt einen wiederkehrenden Termin mit Erinnerung 30 Minuten vorher.</p><div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip ${(st.calDays || []).includes(d) ? 'on' : ''}" data-act="calDay" data-d="${d}">${WD[d]}</button>`).join('')}</div><div class="row" style="margin-top:12px"><input class="f" type="time" data-set="calTime" value="${esc(st.calTime)}" style="max-width:130px" aria-label="Uhrzeit"><button class="btn grow" data-act="exportIcs">Kalenderdatei laden</button></div>
     <p class="lb" style="margin-top:22px">Erholung per iOS-Kurzbefehl: diesen Link mit deinen Werten öffnen</p><input class="f" readonly value="${esc(url)}" style="font-size:13px" onclick="this.select()">`)}
@@ -3148,7 +3136,7 @@ const ACT = {
   closeSheet: () => closeSheet(),
   start: el => startSession(el.dataset.day, el.dataset.quick === '1', el.dataset.light === '1'),
   toastAct: () => { const f = toastFn; toastFn = null; $('#toast').classList.remove('show'); if (f) f(); },
-  coach: () => coachPanel(), road: () => { VIEW = 'body'; SUB.body = 'weight'; render(); window.scrollTo(0, 0); },
+  road: () => { VIEW = 'body'; SUB.body = 'weight'; render(); window.scrollTo(0, 0); },
   planSwap: el => planSwapSheet(el.dataset.day, el.dataset.id),
   planSwapGo: el => { const x = S.days[el.dataset.day].find(q => q.id === el.dataset.old); if (x) x.id = el.dataset.id; save(); closeSheet(); if ($('#over').classList.contains('show')) settingsView(); else render(); toast('Getauscht: ' + shortName(S.exercises[el.dataset.id].name)); },
   sel: el => { const n = { i: +el.dataset.i, j: +el.dataset.j, warm: !!el.dataset.warm }; FX.sel = n; Timer.stop(true); refreshCard(cardOf(n.i)); },
