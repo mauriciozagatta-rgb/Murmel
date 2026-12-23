@@ -113,10 +113,6 @@ details.fold>div{padding-bottom:22px}
 #resume button{flex:1;display:flex;align-items:center;gap:12px;background:var(--day);color:var(--ink);border-radius:var(--r2);padding:14px 16px;font-weight:700;text-align:left}
 
 /* home */
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:8px;align-items:center;margin:18px 0 20px}
-.hero h1{font-size:62px;line-height:.95;color:var(--day);letter-spacing:-.04em;margin-left:-3px}
-.hero.long h1{font-size:44px}
-.hero .marble{width:138px;height:130px}
 .plan{margin-top:16px}
 .plan .li{padding:11px 0;gap:10px;align-items:baseline;position:relative}
 .plan .kg{font-weight:700;font-size:17px;white-space:nowrap}
@@ -262,6 +258,29 @@ details.fold>div{padding-bottom:22px}
 .marble+.sbars{margin:0 auto 18px}
 
 .dockrow{display:flex;gap:10px}.dockrow .dockbtn{flex:1.35;width:auto;font-size:18px}.dockrow .skipb{flex:1}
+
+/* life */
+.say{display:block;width:100%;text-align:left;background:var(--tx);color:var(--ink);border-radius:16px;padding:12px 15px;margin-top:10px;font-weight:600;line-height:1.35;position:relative}
+.say::after{content:"";position:absolute;left:50%;bottom:-9px;border:10px solid transparent;border-top-color:var(--tx);border-bottom:0}
+.scene{position:relative;margin:14px -20px 0}.scene .room{display:block;width:100%;height:auto}
+.scene .me{position:absolute;left:50%;bottom:3.2%;width:62%;transform:translateX(-50%);display:block}.scene .me svg{display:block;width:100%;height:auto;overflow:visible}
+.scene .me:active{opacity:1}.scene .me svg>g:last-of-type{animation:breathe 3.6s ease-in-out infinite;transform-origin:100px 186px}
+@keyframes breathe{50%{transform:scale(1.012,.985)}}
+.boing svg{animation:boing .5s var(--ease)}@keyframes boing{30%{transform:scale(1.08,.88)}60%{transform:scale(.94,1.07)}}
+.wob{animation:wob 1.5s ease-in-out infinite;transform-origin:50% 95%}@keyframes wob{0%,100%{transform:rotate(-2.4deg)}50%{transform:rotate(2.4deg)}}
+.zzz{animation:zzz 3s ease-in-out infinite}@keyframes zzz{50%{transform:translate(3px,-5px);opacity:.55}}
+.lvl{display:flex;align-items:center;gap:16px;width:100%;text-align:left;margin-top:16px}.lvl .big{font-size:60px;line-height:.9;font-weight:800;letter-spacing:-.05em}
+.lvl b{font-size:17px}.lvl small{display:block;color:var(--mu);font-size:14px}.segs{display:flex;gap:4px;margin:7px 0 6px}.segs i{flex:1;height:10px;border-radius:3px;background:var(--s2)}.segs .on{background:var(--day)}
+.needs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.needs span{font-size:14px;color:var(--mu)}.needs em{display:block;height:8px;border-radius:4px;background:var(--s2);margin-top:5px;overflow:hidden}.needs i{display:block;height:100%}
+.today{margin:28px 0 0}.today p{margin-top:4px}
+.arena{display:block;width:100%;text-align:left;background:var(--s1);border-radius:var(--r2);overflow:hidden;margin:6px 0 4px}.arena:active{opacity:1}
+.arena .stage{display:block;position:relative;height:92px;border-bottom:2px solid var(--s3)}.arena.off .stage{display:none}
+.arena .am,.arena .ab{position:absolute;bottom:1px;height:90px}.arena .am{left:5%;width:95px}.arena .ab{right:4%;width:92px}#duel{display:block}.arena #duel{position:absolute;left:29%;right:29%;top:50%;transform:translateY(-50%);text-align:center;font-size:13.5px;line-height:1.35}.arena .stage svg{display:block;width:100%;height:100%}
+.abar{display:flex;align-items:center;gap:10px;padding:5px 12px;font-size:14px}.abar .bar{flex:1;display:block}.abar .bar i{background:var(--amber);transition:width .7s var(--ease)}.abar .al{color:var(--mu)}
+.hits i{position:absolute;right:16%;top:14px;font-style:normal;font-weight:800;font-size:25px;color:#FFE9A6;text-shadow:0 2px 0 #0008;animation:hitn 1.4s var(--ease) both}@keyframes hitn{from{transform:translateY(24px) scale(.6);opacity:0}25%{opacity:1}to{transform:translateY(-26px);opacity:0}}
+.hit{animation:hit .45s}@keyframes hit{20%{transform:translateX(9px) rotate(5deg)}50%{transform:translateX(-5px) rotate(-3deg)}}
+@media (prefers-reduced-motion:reduce){.wob,.zzz,.boing svg,.hit,.scene .me svg>g:last-of-type{animation:none}}
+.list>.li>svg{width:22px;height:22px;flex:none;color:var(--day)}
 </style>
 </head>
 <body>
@@ -279,7 +298,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '8.9';
+const VERSION = '9.0';
 const PLAN_VERSION = 11;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -417,7 +436,7 @@ function defaultExercises() {
 function defaultState() {
   const now = Date.now();
   return {
-    schema: 14, loopFrom: 0, game: newGame(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
+    schema: 15, loopFrom: 0, game: newGame(now), life: newLife(now), planV: PLAN_VERSION, coach: [], adj: {}, createdAt: now, updatedAt: now,
     settings: {
       name: 'Mauricio', goalW: 85, goalDate: '2027-04-30', model: 'claude-opus-5-6', driveCopy: true, lastCopy: 0, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
@@ -533,6 +552,8 @@ const MIGRATIONS = [
     if (s.adj) for (const k of ['tpd', 'ccurl', 'csq']) delete s.adj[k];
     s.schema = 14;
   },
+  // 14 -> 15: Murmel lives. Nothing can be lost before 4 January.
+  s => { s.life = newLife(); s.schema = 15; },
 ];
 // A superset needs one setup for the whole round. Pairs that share a station or need a rebuild become single exercises.
 function sanitizeSupersets(days) {
@@ -553,6 +574,8 @@ function migrate(s) {
   for (const k of Object.keys(base.days)) if (!Array.isArray(s.days[k])) s.days[k] = base.days[k];
   for (const k of Object.keys(s.days)) s.days[k] = s.days[k].map(x => typeof x === 'string' ? { id: x, sets: (s.exercises[x] || {}).sets || 3 } : x);
   sanitizeSupersets(s.days);
+  if (!s.life || !s.life.from) s.life = newLife();
+  if (!Array.isArray(s.life.gens)) s.life.gens = [];
   if (!s.game || !s.game.from) { s.game = newGame(Date.now(), s.settings.goalDate); const w = (s.body || []).slice().sort((a, b) => a.t - b.t).slice(-5); if (w.length) s.game.w0 = round(sum(w.map(x => x.w)) / w.length, 1); }
   return s;
 }
@@ -799,7 +822,7 @@ function analyze() {
   for (const c of S.cardio) W(weekKey(c.t)).cardio++;
   const nowWk = weekKey(Date.now());
   const firstT = Math.min(list.length ? list[0].start : Infinity, S.cardio.length ? Math.min(...S.cardio.map(c => c.t)) : Infinity);
-  let streak = 0, bestStreak = 0, scratch = 0, run = 0; const gf = S.game ? S.game.from : Infinity, jokerUsed = {}, weekList = [], events = [];
+  let streak = 0, bestStreak = 0, scratch = 0, run = 0; const gf = S.game ? S.game.from : Infinity, jokerUsed = {}, weekList = [], events = [], stk = S.life ? S.life.from : Infinity, born = S.life && S.life.born || 0, maxJ = trait() === 'zaeh' ? 2 : 1, thefts = [], aways = []; let out = 0, dry = 0;
   if (isFinite(firstT)) {
     for (let t = weekStart(firstT); t <= weekStart(Date.now()); t = weekStart(t + 8 * DAYMS)) {
       const k = dayKey(t), w = W(k), prevK = dayKey(weekStart(t - 3 * DAYMS)), cur = k === nowWk, met = w.lifts >= target;
@@ -808,8 +831,16 @@ function analyze() {
       else if (!cur) {
         const mk = k.slice(0, 7);
         if (weekPaused(t)) w.status = 'pause';
-        else if (!jokerUsed[mk] && (streak > 0 || t >= gf)) { jokerUsed[mk] = k; w.status = 'joker'; }
+        else if ((jokerUsed[mk] || 0) < maxJ && (streak > 0 || t >= gf)) { jokerUsed[mk] = (jokerUsed[mk] || 0) + 1; w.status = 'joker'; }
         else { streak = 0; if (t >= gf) scratch = Math.min(3, scratch + 1); }
+      }
+      // stakes: a missed week costs a level, whole weeks without training cost a trophy and then his company
+      if (met) { out = 0; dry = 0; }
+      else if (w.status === 'miss' && t >= stk) {
+        out++; dry = w.lifts ? 0 : dry + 1; const end = t + 7 * DAYMS;
+        if (out === 1) events.push({ t: end, loss: 1, w });
+        if (out === 2 && dry) thefts.push(end);
+        if (out >= 3 && dry === 3) aways.push(end);
       }
       // two full weeks in a row polish the scratches away
       if (met) { if (++run >= 2) scratch = 0; } else if (!cur && w.status !== 'pause') run = 0;
@@ -819,22 +850,25 @@ function analyze() {
       events.push({ t: w.metAt || t + 7 * DAYMS - 1, g: w.glanz }); weekList.push(w);
     }
   }
-  const glanz = sum(sess.map(x => x.glanz)) + sum(weekList.map(w => w.glanz)), rank = rankFor(glanz);
   // Every session becomes a vein in the marble that was growing at that moment.
-  const marbles = [{ i: 0, from: list.length ? list[0].start : Date.now(), veins: [] }]; let acc = 0;
+  const marbles = [{ i: 0, from: born || (list.length ? list[0].start : Date.now()), veins: [] }]; let acc = 0, total = 0, debt = 0;
   sess.forEach(x => events.push({ t: x.s.end || x.s.start, g: x.glanz, x }));
   events.sort((a, b) => a.t - b.t);
   for (const ev of events) {
+    if (ev.t < born) continue;
     if (ev.x) marbles[marbles.length - 1].veins.push({ id: ev.x.s.id, day: ev.x.s.day, n: ev.x.setsDone, pr: ev.x.prs > 0 });
-    acc += ev.g; const r = Math.min(rank.i, rankFor(acc).i);
+    if (ev.loss) { const to = levelDown(acc); ev.w.lost = Math.round(acc - to); debt += acc - to; acc = to; continue; }
+    const g = trait() === 'flink' && born ? ev.g * 1.1 : ev.g, back = Math.min(debt, g); total += g; debt -= back; acc += g + back; const r = rankFor(acc).i;
     while (r > marbles[marbles.length - 1].i) { const m = marbles[marbles.length - 1]; m.to = ev.t; marbles.push({ i: m.i + 1, from: Math.min(ev.t, Date.now()), veins: [] }); }
   }
+  const glanz = Math.round(acc), rank = rankFor(glanz);
   const body = S.body.slice().sort((a, b) => a.t - b.t);
   const startW = body.length ? body[0].w : null, curW = body.length ? body[body.length - 1].w : null;
   const avg7 = body.length ? (() => { const c = body[body.length - 1].t - 6 * DAYMS, xs = body.filter(b => b.t >= c).map(b => b.w); return sum(xs) / xs.length; })() : null;
-  _A = { list, sess, weeks, weekList, streak, bestStreak, jokerThisMonth: !jokerUsed[dayKey(Date.now()).slice(0, 7)], glanz, rank, marbles, marble: marbles[marbles.length - 1], series, best, base, totalPrs, cyc: cycleState(list), body, avg7, curW, startW, nowWk, target };
+  _A = { list, sess, weeks, weekList, streak, bestStreak, jokerThisMonth: (jokerUsed[dayKey(Date.now()).slice(0, 7)] || 0) < maxJ, glanz, rank, level: levelOf(glanz), debt: Math.round(debt), earned: total, thefts, aways, marbles, marble: marbles[marbles.length - 1], series, best, base, totalPrs, cyc: cycleState(list), body, avg7, curW, startW, nowWk, target };
   _A.scratch = scratch;
   _A.game = gameState(_A);
+  _A.life = lifeState(_A);
   // patterns: rings for full weeks, stars for full rounds, a mark for each beaten boss
   const G = _A.game, own = sid => marbles.find(m => m.veins.some(v => v.id === sid));
   for (const m of marbles) { m.rings = 0; m.stars = []; m.marks = []; }
@@ -1505,17 +1539,24 @@ function gameState(A) {
   let past = prior.filter(x => x.vol > 0).slice(-9), boss = null, bi = 0, pity = 0;
   const spawn = () => { boss = { i: bi, id: BOSSES[bi][0], n: BOSSES[bi][1], gate: G.gates[bi], hp: 0, left: 0, from: G.count }; G.bosses.push(boss); };
   spawn();
+  for (const q of (S.life && S.life.gens) || []) for (const [k, c] of Object.entries(q.coll || {})) G.coll[k] = { ...c, sid: '', old: 1 };
+  // a boss who took his trophy back has to be beaten once more, about two sessions
+  const steal = t => { const b = G.bosses.filter(b => b.t && b.t < t && !b.rem).pop(); if (b) b.rem = { t, hp: Math.round(mean(past) * 2) || 1, left: Math.round(mean(past) * 2) || 1 }; };
+  const th = (A.thefts || []).filter(t => t >= g.from);
   for (const x of A.sess) {
     if (x.s.start < g.from) continue;
+    while (th.length && th[0] <= x.s.start) steal(th.shift());
     G.count++;
     const info = G.bySess[x.s.id] = { step: G.count }, avg = mean(past) || x.vol;
     const gh = x.s.deload || x.s.light || x.s.quick || !(x.s.day in S.days) ? null : ghostFor(x.s.day, x.s.start, A.list), du = gh && duelScore(x.s.ex, gh);
     if (du) info.duel = { ...du, t: gh.start, win: du.me > du.he };
     if (!boss && bi < G.gates.length && G.count > G.gates[bi - 1]) spawn();
+    let dmg = x.vol + x.rv; if (x.s.deload || x.s.light) dmg = Math.max(dmg, avg); if (info.duel && info.duel.win) dmg *= 1.1; if (trait() === 'stark') dmg *= 1.1;
+    const rm = G.bosses.find(b => b.rem && b.rem.left > 0);
+    if (rm) { const d = Math.min(rm.rem.left, dmg); info.boss = rm.i; info.dmg = Math.round(d); rm.rem.left = Math.max(0, Math.round(rm.rem.left - d)); if (!rm.rem.left) { info.back = rm.i; rm.rem.back = x.s.end; } dmg -= d; }
     if (boss) {
       if (!boss.hp) { const len = boss.gate - (boss.i ? G.gates[boss.i - 1] : 0); boss.hp = boss.left = Math.round(Math.max(avg, 1) * len); }
-      let dmg = x.vol + x.rv; if (x.s.deload || x.s.light) dmg = Math.max(dmg, avg); if (info.duel && info.duel.win) dmg *= 1.1;
-      info.boss = boss.i; info.dmg = Math.round(dmg); boss.left = Math.max(0, boss.left - info.dmg);
+      if (!rm) { info.boss = boss.i; info.dmg = Math.round(dmg); } boss.left = Math.max(0, boss.left - Math.round(dmg));
       if (!boss.left) { info.beat = boss.i; boss.t = x.s.end; boss.sid = x.s.id; boss = null; bi++; }
     }
     if (x.vol > 0 && !x.s.quick && !x.s.deload && !x.s.light) past = past.concat(x).slice(-9);
@@ -1523,15 +1564,17 @@ function gameState(A) {
     const rest = MYTHS.filter(m => !G.coll[m.id]); pity++;
     if (rest.length && (pity > PITY || hash01(x.s.id, 77) < SURPRISE)) { const m = rest[Math.floor(hash01(x.s.id, 78) * rest.length)]; G.coll[m.id] = { t: x.s.end, sid: x.s.id }; info.got = [m.id]; pity = 0; }
   }
-  G.boss = boss; const wall = boss ? boss.gate : Infinity;
+  th.forEach(steal); G.rematch = G.bosses.find(b => b.rem && b.rem.left > 0) || null; G.trophies = G.bosses.filter(b => b.t && !(b.rem && b.rem.left > 0));
+  G.boss = boss; G.avg = mean(past); const wall = boss ? boss.gate : Infinity;
   G.pos = Math.min(G.count, wall, g.steps); G.free = !boss && bi < G.gates.length;
+  G.goalEnd = fromKey(S.settings.goalDate || '2027-04-30') + DAYMS; G.end = Date.now() >= G.goalEnd || (G.count >= g.steps && !boss && bi >= G.gates.length);
   // stronger version: base marble owned and 15 % more estimated strength than at the start of the run
   G.asc = {};
   for (const m of MYTHS) {
     const sr = (A.series[m.lift] || []).filter(p => p.t >= g.from); if (!sr.length) { G.asc[m.id] = { pct: 0 }; continue; }
     let best = sr[0].e1, hit = null; for (const p of sr) { best = Math.max(best, p.e1); if (!hit && best >= sr[0].e1 * (1 + ASC_GOAL) - 1e-9) hit = p; }
     G.asc[m.id] = { pct: sr[0].e1 > 0 ? best / sr[0].e1 - 1 : 0, hit };
-    const own = G.coll[m.id]; if (own && hit) { const t = Math.max(own.t, hit.t), sid = own.t > hit.t ? own.sid : hit.sid; own.asc = t; (G.bySess[sid].up = G.bySess[sid].up || []).push(m.id); }
+    const own = G.coll[m.id]; if (own && hit && !own.asc) { const t = Math.max(own.t, hit.t), sid = own.t > hit.t ? own.sid : hit.sid; own.asc = t; const q = G.bySess[sid]; if (q) (q.up = q.up || []).push(m.id); }
   }
   // seasons: the first year whose period touches the game counts
   const y0 = new Date(g.from).getFullYear(), now = Date.now(); G.seas = {};
@@ -1560,11 +1603,11 @@ function runSVG(G) {
   const bs = G.gates.map((k, i) => { const [x, y] = at(k), b = G.bosses[i], dead = b && b.t, now = G.boss && G.boss.i === i; if (k === G.pos && dead) return ''; return bossSVG(BOSSES[i][0], dead || now ? 'on' : 'locked', bossMood(b)).replace('<svg ', `<svg x="${x - 19}" y="${y - 22}" width="38" height="38" `); }).join('');
   const kg = kilos.map(([v, k]) => { const [x, y] = at(clamp(k, 0, G.steps)), ok = A.avg7 != null && A.avg7 <= v; return `<text x="${x}" y="${y + 25}" text-anchor="middle" style="fill:${ok ? 'var(--day)' : 'var(--mu)'};font-weight:${ok ? 700 : 400}">${fmt(v, 0)} kg</text>`; }).join('');
   let [mx, my] = at(G.pos); if (G.gates.includes(G.pos) && G.boss && G.boss.gate === G.pos) mx += (Math.floor(G.pos / per) % 2 ? 24 : -24);
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strecke, Schritt ${G.pos} von ${G.steps}"><path d="${line(0, G.steps)}" fill="none" stroke="var(--s2)" stroke-width="9" stroke-linecap="round"/>${G.pos ? `<path d="${line(0, G.pos)}" fill="none" stroke="color-mix(in srgb,var(--day) 40%,var(--bg))" stroke-width="9" stroke-linecap="round"/>` : ''}${dots}${bs}${kg}<svg x="${mx - 21}" y="${my - 25}" width="42" height="42" viewBox="0 0 200 200">${marbleSVG(A.rank.i, { veins: A.marble.veins.slice(-6) }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Strecke, Schritt ${G.pos} von ${G.steps}"><path d="${line(0, G.steps)}" fill="none" stroke="var(--s2)" stroke-width="9" stroke-linecap="round"/>${G.pos ? `<path d="${line(0, G.pos)}" fill="none" stroke="color-mix(in srgb,var(--day) 40%,var(--bg))" stroke-width="9" stroke-linecap="round"/>` : ''}${dots}${bs}${kg}<svg x="${mx - 21}" y="${my - 25}" width="42" height="42" viewBox="0 0 200 200">${marbleSVG(A.rank.i, { ...meOpts(A), veins: A.marble.veins.slice(-6) }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg></svg>`;
 }
 function bossHTML(G, small) {
-  const b = G.boss; if (!b) return `<p><b>Freie Bahn.</b> <span class="mu">${G.gates.length > G.bosses.length ? BOSSES[G.bosses.length][1] + ' wartet ab Schritt ' + (G.gates[G.bosses.length - 1] + 1) + '.' : 'Alle Bosse sind besiegt.'}</span></p>`;
-  const pct = b.hp ? b.left / b.hp : 1, wait = G.count > b.gate ? 'Er blockiert die Strecke. Danach rollt die Murmel die verpassten Schritte nach.' : 'Steht bei Schritt ' + b.gate + '.';
+  const rm = G.rematch, b = rm ? { ...rm, t: 0, hp: rm.rem.hp, left: rm.rem.left } : G.boss; if (!b) return `<p><b>Freie Bahn.</b> <span class="mu">${G.gates.length > G.bosses.length ? BOSSES[G.bosses.length][1] + ' wartet ab Schritt ' + (G.gates[G.bosses.length - 1] + 1) + '.' : 'Alle Bosse sind besiegt.'}</span></p>`;
+  const pct = b.hp ? b.left / b.hp : 1, wait = rm ? 'Er hat seine Trophäe zurückgeholt. Besiege ihn noch einmal.' : G.count > b.gate ? 'Er blockiert die Strecke. Danach rollt die Murmel die verpassten Schritte nach.' : 'Steht bei Schritt ' + b.gate + '.';
   if (small) return `<button style="width:100%;text-align:left" data-act="toRun"><span class="row between"><b>${b.n}</b><span class="mu">Schritt ${G.pos} von ${G.steps}</span></span><span class="bar" style="display:block;margin-top:9px"><i style="width:${pct * 100}%;background:var(--amber)"></i></span></button>`;
   return `<div class="row" style="align-items:center;gap:16px"><div class="bosspic">${bossSVG(b.id, 'on', bossMood(b))}</div><div class="grow"><h2>${b.n}</h2><p class="mu sm" style="margin-top:3px">${b.hp ? fmt(b.left, 0) + ' von ' + fmt(b.hp, 0) + ' kg übrig' : 'Seine Stärke richtet sich nach deinen letzten Einheiten.'}</p><div class="bar" style="margin-top:9px;height:9px"><i style="width:${pct * 100}%;background:var(--amber)"></i></div></div></div><p class="mu sm" style="margin-top:10px">Jedes bewegte Kilo ist ein Treffer, Rekordsätze zählen doppelt. ${wait}</p>`;
 }
@@ -1603,8 +1646,9 @@ function duelLine() {
 function gameReport(sid) {
   const G = analyze().game, q = G && G.bySess[sid]; if (!q) return '';
   const out = [];
-  if (q.beat != null) out.push(`<div style="text-align:center"><div class="bosspic big">${bossSVG(BOSSES[q.beat][0], 'on', 'beat')}</div><h2>${BOSSES[q.beat][1]} ist besiegt</h2><p class="mu">Der Weg ist wieder frei.</p></div>`);
-  else if (q.dmg) out.push(`<p><b>${fmt(q.dmg, 0)} kg Schaden</b> an ${BOSSES[q.boss][1]}. <span class="mu">Noch ${fmt(G.bosses[q.boss].left, 0)} kg.</span></p>`);
+  if (q.beat != null) out.push(`<div style="text-align:center"><div class="bosspic big">${bossSVG(BOSSES[q.beat][0], 'on', 'beat')}</div><h2>${BOSSES[q.beat][1]} ist besiegt</h2><p class="mu">Seine Trophäe steht jetzt auf dem Regal.</p></div>`);
+  if (q.back != null) out.push(`<div style="text-align:center"><h2>${BOSSES[q.back][1]} gibt die Trophäe zurück</h2><p class="mu">Sie steht wieder auf dem Regal.</p></div>`);
+  else if (q.beat == null && q.dmg) out.push(`<p><b>${fmt(q.dmg, 0)} kg Schaden</b> an ${BOSSES[q.boss][1]}. <span class="mu">${G.bosses[q.boss].rem ? 'Noch ' + fmt(G.bosses[q.boss].rem.left, 0) : 'Noch ' + fmt(G.bosses[q.boss].left, 0)} kg.</span></p>`);
   if (q.duel) out.push(`<p><b>Duell ${q.duel.win ? 'gewonnen' : 'nicht gewonnen'}:</b> ${fmt(q.duel.me, 0)} zu ${fmt(q.duel.he, 0)} kg <span class="mu">gegen ${fmtDate(q.duel.t)}</span></p>`);
   const show = (id, up) => { const o = collOf(id); out.push(`<div style="text-align:center"><div class="marble" style="width:190px;height:190px;margin:0 auto 12px">${collSVG(o, up ? 'up' : 'on')}</div><h2>${up ? 'Stärkere Version: ' : 'Neue Murmel: '}${o.n}</h2></div>`); };
   (q.got || []).forEach(i => show(i)); (q.up || []).forEach(i => show(i, true));
@@ -1792,14 +1836,15 @@ const SURF = [
 ];
 function meFace(ri, mood, lo) {
   const dark = ri === 6 || ri === 8, H = ME.hair, y = 97;
+  const lidded = mood === 'grumpy' || mood === 'tired';
   const eyes = [-1, 1].map(s => { const x = 100 + s * 23; return mood === 'sleepy' ? `<path d="M${x - 9} ${y + 1}Q${x} ${y + 8} ${x + 9} ${y + 1}" fill="none" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="4" stroke-linecap="round"/>`
     : mood === 'proud' ? `<path d="M${x - 9} ${y + 4}Q${x} ${y - 8} ${x + 9} ${y + 4}" fill="none" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="4.6" stroke-linecap="round"/>`
-    : `<ellipse cx="${x}" cy="${y + 1}" rx="12" ry="10" fill="#fff"/><circle cx="${x + 1}" cy="${y + 1}" r="7.2" fill="${ME.eye}"/><circle cx="${x + 1}" cy="${y + 1}" r="3.8" fill="${INK}"/><circle cx="${x + 3.6}" cy="${y - 2}" r="2.2" fill="#fff"/><path d="M${x - 12} ${y - 3}Q${x} ${y - 12} ${x + 12} ${y - 3}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`; }).join('');
+    : `<ellipse cx="${x}" cy="${y + 1}" rx="12" ry="10" fill="#fff"/><circle cx="${x + 1}" cy="${y + 1}" r="7.2" fill="${ME.eye}"/><circle cx="${x + 1}" cy="${y + 1}" r="3.8" fill="${INK}"/><circle cx="${x + 3.6}" cy="${y - 2}" r="2.2" fill="#fff"/><path d="M${x - 12} ${y - 3}Q${x} ${y - 12} ${x + 12} ${y - 3}" fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>${lidded ? `<path d="M${x - 13} ${y - 13}H${x + 13}V${y - (mood === 'tired' ? 0 : 4) + (mood === 'grumpy' ? -s * 3 : 0)}L${x - 13} ${y - (mood === 'tired' ? 0 : 4) + (mood === 'grumpy' ? s * 3 : 0)}Z" fill="${lo}"/>` : ''}`; }).join('');
   // thin gold wire frame, round lenses, straight bar on top
   const wire = `<circle cx="77" cy="${y + 2}" r="18.5"/><circle cx="123" cy="${y + 2}" r="18.5"/><path d="M71 ${y - 15.5}H129M94 ${y - 1}Q100 ${y - 6} 106 ${y - 1}M59 ${y - 4}L43 ${y - 6}M141 ${y - 4}L157 ${y - 6}"/>`;
-  const brow = [-1, 1].map(s => mood === 'sleepy' ? `<path d="M${100 + s * 11} ${y - 21}Q${100 + s * 24} ${y - 22} ${100 + s * 38} ${y - 15}" />` : `<path d="M${100 + s * 10} ${y - 19 - (mood === 'proud' ? 3 : 0)}Q${100 + s * 24} ${y - 26 - (mood === 'proud' ? 4 : 0)} ${100 + s * 39} ${y - 17}"/>`).join('');
+  const brow = [-1, 1].map(s => mood === 'grumpy' ? `<path d="M${100 + s * 8} ${y - 13}L${100 + s * 38} ${y - 24}"/>` : mood === 'sleepy' || mood === 'tired' ? `<path d="M${100 + s * 11} ${y - 21}Q${100 + s * 24} ${y - 22} ${100 + s * 38} ${y - 15}" />` : `<path d="M${100 + s * 10} ${y - 19 - (mood === 'proud' ? 3 : 0)}Q${100 + s * 24} ${y - 26 - (mood === 'proud' ? 4 : 0)} ${100 + s * 39} ${y - 17}"/>`).join('');
   const mouth = mood === 'proud' ? `<path d="M77 121Q100 128 123 121Q121 147 100 147T77 121Z" fill="#5A1420"/><path d="M79 122Q100 129 121 122L118 130Q100 135 82 130Z" fill="#fff"/><path d="M88 143Q100 134 112 143Q106 147 100 147T88 143Z" fill="#E0637A"/>`
-    : mood === 'sleepy' ? `<ellipse cx="100" cy="127" rx="6" ry="5" fill="#5A1420"/>` : `<path d="M83 123Q100 128 117 123Q114 141 100 141T83 123Z" fill="#5A1420"/><path d="M85 124Q100 129 115 124L113 129Q100 133 87 129Z" fill="#fff"/>`;
+    : mood === 'grumpy' ? `<path d="M86 133Q100 122 114 133" fill="none" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="5" stroke-linecap="round"/>` : mood === 'tired' ? `<path d="M89 129H111" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="5" stroke-linecap="round"/>` : mood === 'sleepy' ? `<ellipse cx="100" cy="127" rx="6" ry="5" fill="#5A1420"/>` : `<path d="M83 123Q100 128 117 123Q114 141 100 141T83 123Z" fill="#5A1420"/><path d="M85 124Q100 129 115 124L113 129Q100 133 87 129Z" fill="#fff"/>`;
   return `${ri < 2 ? '<ellipse cx="61" cy="115" rx="8" ry="5" fill="#F0647A" opacity=".32"/><ellipse cx="139" cy="115" rx="8" ry="5" fill="#F0647A" opacity=".32"/>' : ''}
   ${mouth}
   <path d="M94 109Q100 114 106 109" fill="none" stroke="${dark ? '#8E8CA3' : lo}" stroke-width="4" stroke-linecap="round"/><g fill="none" stroke="${dark ? '#8E8CA3' : 'none'}" stroke-width="8" stroke-linecap="round">${brow}</g><g fill="none" stroke="${H}" stroke-width="6" stroke-linecap="round">${brow}</g>${eyes}
@@ -1807,40 +1852,315 @@ function meFace(ri, mood, lo) {
 }
 // dark hair, swept back with volume, a little silver at the sides
 const meHair = ri => `<path d="M41 100C32 84 33 62 44 52C46 40 58 32 69 32C76 23 90 22 98 27C106 20 121 22 128 30C142 31 153 41 155 52C167 62 168 84 159 100C157 88 152 78 144 71C134 62 120 57 103 60C98 62 92 58 84 59C72 60 64 64 56 71C48 78 43 88 41 100Z" fill="${ME.hair}" stroke="${ri === 6 || ri === 8 ? '#8E8CA3' : '#050507'}" stroke-width="2" stroke-linejoin="round"/><g fill="none" stroke="${ME.shine}" stroke-width="2.6" stroke-linecap="round"><path d="M66 63C60 52 64 43 73 39"/><path d="M80 58C74 47 80 36 90 32"/><path d="M94 57C90 45 95 35 102 31"/><path d="M108 57C107 45 112 36 120 32"/><path d="M122 59C123 49 130 41 138 39"/><path d="M136 64C140 55 145 50 150 51"/></g><g fill="none" stroke="${ME.grey}" stroke-width="2" stroke-linecap="round"><path d="M46 88C41 78 43 66 50 59M51 78C48 71 51 64 56 60M154 88C159 78 157 66 150 60M149 78C152 71 149 65 145 62"/></g><path d="M58 50C62 42 68 38 74 36" fill="none" stroke="#fff" stroke-width="2.6" opacity=".45" stroke-linecap="round"/>`;
-// o.veins: sessions, o.pct: progress inside the rank (muscles), o.fresh: draw the last line as a new one, o.mood
+/* ---------- poses ---------- */
+// Points are offsets from the middle: e = elbow, f = fist, each as [x, y] for the right side, mirrored for the left. Two of them are start and end of the movement.
+const POSES = {
+  idle: { e: [[86, 150]], f: [[82, 178]] }, flex: { e: [[93, 144]], f: [[88, 101]] }, sore: { e: [[76, 157]], f: [[73, 188]] }, hips: { e: [[98, 150]], f: [[70, 164]] },
+  over: { e: [[95, 142], [92, 98]], f: [[88, 106], [84, 54]], g: 'db' }, press: { e: [[95, 148], [80, 142]], f: [[80, 134], [46, 154]], g: 'db', z: 1.28 },
+  fly: { e: [[98, 134], [84, 146]], f: [[115, 118], [44, 154]], g: 'grip' }, raise: { e: [[86, 152], [92, 128]], f: [[84, 180], [116, 114]], g: 'grip' },
+  down: { e: [[84, 154], [84, 156]], f: [[44, 142], [56, 184]], g: 'grip', up: 1 }, behind: { e: [[90, 102], [90, 96]], f: [[62, 86], [80, 48]], g: 'grip' },
+  pull: { e: [[98, 98], [100, 142]], f: [[94, 50], [88, 112]], g: 'grip', up: 1 }, row: { e: [[82, 148], [102, 146]], f: [[44, 158], [78, 146]], g: 'grip' }, face: { e: [[84, 138], [104, 118]], f: [[46, 146], [84, 104]], g: 'grip' },
+  curl: { e: [[84, 153], [85, 151]], f: [[86, 182], [82, 116]], g: 'db' }, bar: { e: [[84, 153], [85, 151]], f: [[78, 182], [74, 118]], g: 'grip' },
+  squat: { e: [[76, 160]], f: [[17, 158]], g: 'grip', dy: 17, leg: 'squat' }, hinge: { e: [[84, 156], [78, 164]], f: [[82, 184], [66, 198]], g: 'db', dy: 11, leg: 'squat' },
+  kick: { e: [[98, 150]], f: [[70, 164]], leg: 'kick' }, heel: { e: [[98, 150]], f: [[70, 164]], leg: 'heel' }, core: { e: [[82, 148], [78, 152]], f: [[24, 152], [20, 164]], g: 'grip', z: 1.25 },
+};
+const POSE_OF = { fbp: 'press', ibp: 'press', ccp: 'press', sdp: 'over', lat: 'raise', clat: 'raise', dfly: 'fly', cfly: 'fly', icfly: 'fly', cfly1: 'fly', cflyu: 'fly', tpd: 'down', ote: 'behind', lpd: 'pull', lpdc: 'pull', sap: 'pull', row: 'row', srow: 'row', dbr: 'row', fp: 'face', rfly: 'raise', ham: 'curl', icurl: 'curl', ccurl: 'bar', bay: 'bar', csq: 'squat', gob: 'squat', bss: 'squat', stp: 'squat', hth: 'squat', rdl: 'hinge', crdl: 'hinge', lex: 'kick', lcu: 'heel', clc: 'heel', calf: 'heel', pal: 'core', plk: 'core', ccr: 'core' };
+const poseFor = id => { const d = S.exercises[id]; return POSE_OF[id] || (d ? { push: 'press', pull: 'row', legs: 'squat' }[GROUP_OF[d.muscle]] : '') || 'core'; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const KEYS = 'keyTimes="0;.1;.42;.58;1" calcMode="spline" keySplines=".4 0 .6 1;.4 0 .2 1;.4 0 .6 1;.4 0 .3 1" dur="2.6s" repeatCount="indefinite"';
+const move = (at, a, b) => a === b ? '' : `<animate attributeName="${at}" values="${a};${a};${b};${b};${a}" ${KEYS}/>`;
+const shift = (a, b) => `<animateTransform attributeName="transform" type="translate" values="${a};${a};${b};${b};${a}" ${KEYS}/>`;
+// o: veins, scratch, mood, pose, live (moving), mu {a: arms, c: chest, l: legs}, fat 1 = start weight, 0 = goal, dust, wob, deco
 function marbleSVG(ri, o = {}) {
   ri = clamp(ri, 0, RANKS.length - 1);
-  const r = RANKS[ri], [m, hi, lo] = r.c, id = 'm' + (++MID), mood = o.mood || '', n = (o.veins || []).length, flex = ri >= 5;
+  const r = RANKS[ri], [m, hi, lo] = r.c, id = 'm' + (++MID), mood = o.mood || '', n = (o.veins || []).length;
+  const dm = clamp((ri + (o.pct == null ? .5 : o.pct)) / RANKS.length, 0, 1), mu = o.mu || { a: dm, c: dm, l: dm }, P = POSES[o.pose] || POSES[ri >= 5 && mood !== 'grumpy' && mood !== 'sleepy' && mood !== 'tired' ? 'flex' : 'idle'], flex = P === POSES.flex, live = o.live && !calm();
   const scr = ['M46 142L60 132L66 143L82 134', 'M152 150L140 146L136 157L122 153', 'M84 162L94 154L100 166L112 160'].slice(0, o.scratch || 0).map(p => `<path d="${p}" fill="none" stroke="${lo}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="${p}" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="1.8" transform="translate(1.4 2)"/>`).join('');
-  // muscles: 0 thin, 1 huge
-  const mu = clamp((ri + (o.pct == null ? .5 : o.pct)) / RANKS.length, 0, 1), aw = 9 + mu * 13;
+  const aw = 7.5 + mu.a * 17, lw = 8 + mu.l * 25, gear = flex ? 'db1' : P.g || '';
+  const bell = `<path d="M-15 0H15" stroke="${INK}" stroke-width="8"/><path d="M-15 0H15" stroke="#C3CDD6" stroke-width="4"/>${[-17, 17].map(v => `<rect x="${v - 5}" y="-16" width="10" height="32" rx="4" fill="${ri >= 7 ? G1 : '#4A515B'}" stroke="${INK}" stroke-width="2.5"/>`).join('')}`;
+  const grip = `${P.up ? '<path d="M0 0V-260" stroke="#C9D2CE" stroke-width="2.4"/>' : ''}<rect x="-19" y="-4.5" width="38" height="9" rx="4.5" fill="#F0B445" stroke="${INK}" stroke-width="2"/>`;
   const arm = s => {
-    const X = v => (100 + s * v).toFixed(1), fx = flex ? 88 : 80 + mu * 4, fy = flex ? 100 : 170, ex = flex ? 92 + mu * 3 : 84 + mu * 8, d = `M${X(62)} 138L${X(ex)} 144L${X(fx)} ${fy}`;
-    const bi = flex ? `<ellipse cx="${X(79)}" cy="${(131 - mu * 5).toFixed(1)}" rx="${(8 + mu * 5).toFixed(1)}" ry="${(6 + mu * 8).toFixed(1)}" transform="rotate(${s * 18} ${X(79)} 131)" fill="${m}" stroke="${lo}" stroke-width="2.5"/><path d="M${X(75)} ${(125 - mu * 6).toFixed(1)}q${s * 5}-5 ${s * 10} 0" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" opacity=".8"/>` : mu > .1 ? `<ellipse cx="${X(76 + mu * 4)}" cy="139" rx="${(aw * .62).toFixed(1)}" ry="${(aw * .8).toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2"/><path d="M${X(73)} 133q${s * 4}-3 ${s * 8} 0" fill="none" stroke="${hi}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>` : '';
-    const bell = flex && s > 0 ? `<path d="M${X(74)} 100H${X(104)}" stroke="${INK}" stroke-width="8"/><path d="M${X(74)} 100H${X(104)}" stroke="#C3CDD6" stroke-width="4"/>${[72, 105].map(v => `<rect x="${100 + v - 5}" y="83" width="10" height="34" rx="4" fill="${ri >= 7 ? G1 : '#4A515B'}" stroke="${INK}" stroke-width="2.5"/>`).join('')}` : '';
-    return `<path d="${d}" fill="none" stroke="${lo}" stroke-width="${(aw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${m}" stroke-width="${aw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"/>${bi}${bell}<circle cx="${X(fx)}" cy="${fy}" r="${(10.5 + mu * 3).toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.5"/><path d="M${X(fx - 4)} ${fy - 4}q${s * 4}-3 ${s * 8} 0" fill="none" stroke="${hi}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`;
+    const X = v => (100 + s * v).toFixed(1), at = (a, k) => a[Math.min(k, a.length - 1)], pth = k => `M${X(62)} 138L${X(at(P.e, k)[0])} ${at(P.e, k)[1]}L${X(at(P.f, k)[0])} ${at(P.f, k)[1]}`, d = pth(0), d1 = pth(1), an = live ? move('d', d, d1) : '';
+    const e = at(P.e, 0), f = at(P.f, 0), f1 = at(P.f, 1), e1 = at(P.e, 1), bx = k => X((62 + k[0]) / 2 + 2), by = k => (138 + k[1]) / 2 - mu.a * (flex ? 9 : 2), bump = `<ellipse cx="${bx(e)}" cy="${by(e).toFixed(1)}" rx="${(aw * .62 + 1).toFixed(1)}" ry="${(aw * (flex ? .95 : .72) + 1).toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.2">${live ? move('cx', bx(e), bx(e1)) + move('cy', by(e).toFixed(1), by(e1).toFixed(1)) : ''}</ellipse><path d="M${(+bx(e) - 5).toFixed(1)} ${(by(e) - aw * .3).toFixed(1)}q5-4 10 0" fill="none" stroke="${hi}" stroke-width="2.6" stroke-linecap="round" opacity="${live && P.e.length > 1 ? 0 : .8}"/>`;
+    const tool = gear === 'db' || (gear === 'db1' && s > 0) ? bell : gear === 'grip' ? grip : '', p0 = X(f[0]) + ' ' + f[1], p1 = X(f1[0]) + ' ' + f1[1], fr = 10.5 + mu.a * 3;
+    return `<path d="${d}" fill="none" stroke="${lo}" stroke-width="${(aw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${d}" fill="none" stroke="${m}" stroke-width="${aw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${bump}<g transform="translate(${p0})">${live && P.f.length > 1 ? shift(p0, p1) : ''}${tool}<circle r="${fr.toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.5">${live && P.z ? move('r', fr.toFixed(1), (fr * P.z).toFixed(1)) : ''}</circle><path d="M-4-4q4-3 8 0" fill="none" stroke="${hi}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/></g>`;
+  };
+  const dy = P.dy || 0;
+  const leg = s => {
+    const X = v => (100 + s * v).toFixed(1), one = P.leg === 'kick' || P.leg === 'heel', act = !one || s > 0, a = `M${X(27)} 178L${X(30)} 200L${X(28)} 218`;
+    const b = P.leg === 'squat' ? `M${X(30)} ${178 + dy}L${X(42)} 204L${X(28)} 218` : P.leg === 'kick' && act ? `M${X(27)} 178L${X(42)} 192L${X(62)} 204` : P.leg === 'heel' && act ? `M${X(27)} 178L${X(30)} 198L${X(36)} 196` : a;
+    const f0 = X(29) + ' 220', f1 = P.leg === 'kick' && act ? X(66) + ' 202' : P.leg === 'heel' && act ? X(39) + ' 197' : f0, an = live ? move('d', a, b) : '';
+    const foot = `<g transform="translate(${f0})">${live && f1 !== f0 ? shift(f0, f1) : ''}<ellipse rx="19" ry="10" fill="${m}" stroke="${lo}" stroke-width="3"/><path d="M-10-3q9-6 19 0" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" opacity=".7"/>${gearLeg(P, act)}</g>`;
+    return `<path d="${a}" fill="none" stroke="${lo}" stroke-width="${(lw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${a}" fill="none" stroke="${m}" stroke-width="${lw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${foot}`;
   };
   const crown = `<g transform="translate(14 -11) scale(.86)"><path d="M62 50L56 14L78 32L100 4L122 32L144 14L138 50Q100 36 62 50Z" fill="${G1}" stroke="${G2}" stroke-width="3" stroke-linejoin="round"/>${[[56, 14, '#8FE0E8'], [100, 5, '#E0483E'], [144, 14, '#8FE0E8']].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="5.5" fill="${p[2]}" stroke="${G2}" stroke-width="2"/>`).join('')}</g>`;
-  const extra = mood === 'sleepy' ? `<g fill="none" stroke="#9FB4C8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M164 40h11l-11 12h11"/><path d="M182 18h14l-14 15h14"/></g>` : mood === 'proud' ? spark4(22, 46, 1.2, '#FFE28A') + spark4(176, 34, 1, '#FFE28A') + spark4(10, 72, .7, '#FFE28A') : '';
+  const extra = mood === 'sleepy' ? `<g fill="none" stroke="#9FB4C8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="zzz"><path d="M164 40h11l-11 12h11"/><path d="M182 18h14l-14 15h14"/></g>` : mood === 'proud' ? spark4(22, 46, 1.2, '#FFE28A') + spark4(176, 34, 1, '#FFE28A') + spark4(10, 72, .7, '#FFE28A') : '';
   const glow = ri === 9 ? spark4(38, 66, 1) + spark4(150, 160, .9) + spark4(54, 160, .7) : ri === 7 ? spark4(52, 154, 1, '#FFF6CF') + spark4(146, 140, .8, '#FFF6CF') : '';
   const deco = o.deco === 'heart' ? '<path transform="translate(170 40) scale(1.2)" d="M0 8C-8 0-18 6-12 15L0 26 12 15C18 6 8 0 0 8z" fill="var(--dc)"/>' : '';
-  const ball = 'transform="translate(-10 -5.2) scale(1.1)"';
-  return `<svg viewBox="-14 -12 228 224" role="img" aria-label="Deine Murmel aus ${r.n}, ${n} ${n === 1 ? 'Einheit' : 'Einheiten'}">
+  // chest: two arcs that get wider and deeper with real pushing strength
+  const cw = 13 + mu.c * 15, cd = 3 + mu.c * 9, chest = mu.c > .12 ? `<g fill="none" stroke="${ri === 6 || ri === 8 ? '#8E8CA3' : lo}" stroke-width="${(2.4 + mu.c * 2.2).toFixed(1)}" stroke-linecap="round" opacity="${(.45 + mu.c * .5).toFixed(2)}"><path d="M97 ${156 + cd * .4}Q${(97 - cw * .6).toFixed(1)} ${(158 + cd * 1.5).toFixed(1)} ${(97 - cw).toFixed(1)} ${154}M103 ${156 + cd * .4}Q${(103 + cw * .6).toFixed(1)} ${(158 + cd * 1.5).toFixed(1)} ${(103 + cw).toFixed(1)} ${154}M100 150V${(158 + cd * .5).toFixed(1)}"/></g>` : '';
+  const fat = o.fat == null ? .5 : o.fat, sx = 1.045 + (clamp(fat, 0, 1.2) - .5) * .17, sy = 1.1;
+  const ball = `transform="translate(${(100 - 100 * sx).toFixed(2)} -5.2) scale(${sx.toFixed(3)} ${sy})"`, side = 62 * sx;
+  const dust = o.dust ? `<g fill="#8E8673" opacity="${(.22 + o.dust * .13).toFixed(2)}">${Array.from({ length: 12 + o.dust * 7 }, (_, q) => `<ellipse cx="${46 + q * 41 % 108}" cy="${66 + q * 29 % 100}" rx="${3 + q % 4 * 1.7}" ry="${2 + q % 3 * 1.1}"/>`).join('')}</g><path d="M34 60l14 14M34 60l-4 16M34 60l18-2M38 64q-1 5-6 7M41 67q3 1 9-7" stroke="#C9C6BC" stroke-width="1.6" fill="none" opacity=".75"/>` : '';
+  const an = live && dy ? shift('0 0', '0 ' + dy) : '';
+  return `<svg viewBox="-30 -14 260 248" role="img" aria-label="Murmel aus ${r.n}, ${n} ${n === 1 ? 'Einheit' : 'Einheiten'}"${o.wob && !calm() ? ' class="wob"' : ''}>
   <defs><radialGradient id="${id}g" cx="36%" cy="28%" r="78%"><stop offset="0" stop-color="${hi}"/><stop offset=".45" stop-color="${m}"/><stop offset="1" stop-color="${lo}"/></radialGradient>
    <radialGradient id="${id}s" cx="36%" cy="28%" r="78%"><stop offset=".6" stop-color="${lo}" stop-opacity="0"/><stop offset="1" stop-color="${lo}" stop-opacity="${ri === 3 || ri === 9 ? .4 : .75}"/></radialGradient>
    <clipPath id="${id}c"><circle cx="100" cy="112" r="62"/></clipPath></defs>
-  ${ri === 6 ? '<circle cx="100" cy="118" r="80" fill="#FF5A1E" opacity=".2"/>' : ''}${[-1, 1].map(s => `<ellipse cx="${100 + s * 25}" cy="192" rx="21" ry="11" fill="${m}" stroke="${lo}" stroke-width="3"/><path d="M${100 + s * 14} 188q${s * 10}-6 ${s * 20}-1" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" opacity=".7"/><ellipse cx="${100 + s * 66}" cy="106" rx="8" ry="12" fill="${m}" stroke="${lo}" stroke-width="3"/>`).join('')}
+  <g class="legs">${leg(-1)}${leg(1)}</g><g>${an}
+  ${ri === 6 ? '<circle cx="100" cy="118" r="80" fill="#FF5A1E" opacity=".2"/>' : ''}${[-1, 1].map(s => `<ellipse cx="${(100 + s * (side - 2)).toFixed(1)}" cy="106" rx="8" ry="12" fill="${m}" stroke="${lo}" stroke-width="3"/>`).join('')}
   <g ${ball}><circle cx="100" cy="112" r="62" fill="url(#${id}g)"/><g clip-path="url(#${id}c)">${SURF[ri](m, hi, lo)}<circle cx="100" cy="112" r="62" fill="url(#${id}s)"/></g><circle cx="100" cy="112" r="62" fill="none" stroke="${ri === 3 ? '#CFF1F8' : ri === 9 ? '#6FB4DC' : lo}" stroke-width="3"/></g>
-  <path d="M43 150C39 140 37 130 38 120" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>
-  ${meFace(ri, mood, lo)}${meHair(ri)}${ri === 9 || o.deco === 'crown' ? crown : ''}${scr}${arm(-1)}${arm(1)}${glow}${extra}${deco}</svg>`;
+  <path d="M43 150C39 140 37 130 38 120" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>${chest}
+  ${meFace(ri, mood, lo)}${meHair(ri)}${ri === 9 || o.deco === 'crown' ? crown : ''}${scr}${dust}${arm(-1)}${arm(1)}${glow}${extra}${deco}</g></svg>`;
 }
+const gearLeg = (P, act) => P.leg === 'kick' && act || P.leg === 'heel' && act ? `<path d="M-9-11H9" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M-9-11H9" stroke="#F0B445" stroke-width="5.4" stroke-linecap="round"/>` : '';
 // every session as a small bar in the colour of its day, gold tip for a record
 const sessBars = (veins, fresh) => veins.length ? `<div class="sbars" aria-hidden="true">${veins.slice(-30).map((v, k, a) => `<i${fresh && k === a.length - 1 ? ' class="new"' : ''} style="background:var(--${(DAYMETA[v.day] || { col: 'dd' }).col})">${v.pr ? '<b></b>' : ''}</i>`).join('')}</div>` : '';
-// proud after a record, sleepy after a missed week or a long gap
+
+/* ===================== Life: Murmel mirrors the training ===================== */
+// Everything here is worked out from the sessions. Nothing has to be tapped in.
+const LV_STEPS = [2, 3, 4, 6, 8, 10, 12, 15, 20, 10];
+function levelOf(g) {
+  const R = rankFor(g), K = LV_STEPS[R.i], top = R.i === RANKS.length - 1, from = top ? RANKS[R.i].at + R.stars * STAR_STEP : RANKS[R.i].at, size = (top ? STAR_STEP : RANKS[R.i + 1].at - from) / K;
+  const k = Math.min(K - 1, Math.floor((g - from) / size + 1e-9));
+  return { n: sum(LV_STEPS.slice(0, R.i)) + R.stars * K + k + 1, k, from, size, start: from + k * size, pct: clamp((g - from - k * size) / size, 0, 1), toGo: Math.ceil(from + (k + 1) * size - g) };
+}
+// One level down, but never out of the material that is already reached.
+function levelDown(g) { const l = levelOf(g); return l.k > 0 ? l.from + (l.k - 1 + l.pct) * l.size : l.from; }
+const TRAITS = { stark: ['Stark', '10 % mehr Schaden an Bossen'], zaeh: ['Zäh', 'zwei Joker im Monat statt einem'], flink: ['Flink', '10 % mehr Glanz'] };
+function newLife(now = Date.now()) { return { from: Math.max(fromKey('2027-01-04'), weekStart(weekStart(now) + 8 * DAYMS)), born: 0, trait: '', gens: [] }; }
+const trait = () => S.life && S.life.trait || '';
+const GROUPS = ['push', 'pull', 'legs'];
+const GROUP_OF = { Brust: 'push', Schultern: 'push', Trizeps: 'push', 'Rücken': 'pull', Bizeps: 'pull', 'Beine vorn': 'legs', 'Beine hinten': 'legs', Waden: 'legs' };
+const HOLD = 5, FADE = .08, NEED = 8;
+// days between two moments without entered breaks
+function liveDays(a, b) { let p = 0; for (const q of (S.game && S.game.pauses) || []) p += Math.max(0, Math.min(b, (q.b || b) + DAYMS / 2) - Math.max(a, q.a)); return Math.max(0, b - a - p) / DAYMS; }
+const fade = (v, days) => Math.max(0, v - Math.max(0, days - HOLD) * FADE);
+const groupSets = s => { const o = { push: 0, pull: 0, legs: 0 }; for (const e of s.ex) { const d = S.exercises[e.id], g = d && GROUP_OF[d.muscle]; if (g) o[g] += doneSets(e).length; } return o; };
+function lifeState(A, now = Date.now()) {
+  const L = { now, str: {}, last: {}, gain: {}, sore: {} };
+  const st = { push: [0, 0], pull: [0, 0], legs: [0, 0] }; let en = 1, et = 0; const past = [];
+  for (const x of A.sess) {
+    const n = groupSets(x.s), t = x.s.end || x.s.start;
+    for (const g of GROUPS) if (n[g]) { const q = st[g]; q[0] = Math.min(1, fade(q[0], liveDays(q[1], t)) + n[g] / NEED); q[1] = t; }
+    const avg = past.length ? sum(past) / past.length : x.vol || 1, ef = x.s.ex.map(e => e.effort).filter(Boolean), hard = ef.length ? sum(ef) / ef.length : 2;
+    en = Math.min(1, en + (et ? (t - et) / DAYMS * .3 : 1)); en = Math.max(.05, en - (x.s.light || x.s.deload ? .2 : clamp(.45 * x.vol / (avg || 1), .2, .6) + (hard > 2.4 ? .08 : 0))); et = t;
+    if (x.vol > 0) { past.push(x.vol); if (past.length > 9) past.shift(); }
+  }
+  for (const g of GROUPS) {
+    L.str[g] = st[g][1] ? fade(st[g][0], liveDays(st[g][1], now)) : 0; L.last[g] = st[g][1];
+    const gs = Object.keys(A.series).filter(id => S.exercises[id] && GROUP_OF[S.exercises[id].muscle] === g).map(id => A.series[id].filter(p => p.t >= (S.life && S.life.born || 0)).map(p => p.e1)).filter(e => e.length > 1 && e[0] > 0).map(e => Math.max(...e) / e[0] - 1);
+    L.gain[g] = gs.length ? sum(gs) / gs.length : 0;
+  }
+  L.energy = et ? Math.min(1, en + (now - et) / DAYMS * .3) : 1;
+  const lx = A.sess[A.sess.length - 1], h = lx ? (now - (lx.s.end || lx.s.start)) / 3600000 : Infinity;
+  L.days = lx ? Math.floor(h / 24) : null; L.lastSess = lx || null;
+  if (lx && h > 8 && h < 40 && !lx.s.light && !lx.s.deload) { const n = groupSets(lx.s); L.sore = { legs: n.legs >= 6, arms: n.push + n.pull >= 8 }; }
+  L.paused = pausedOn(now);
+  L.idle = lx ? Math.floor(liveDays(lx.s.end || lx.s.start, now)) : 0; L.dusty = !L.paused && L.idle >= 6;
+  L.fat = A.startW && S.settings.goalW && A.avg7 != null ? clamp((A.avg7 - S.settings.goalW) / Math.max(1, (S.game && S.game.w0 || A.startW) - S.settings.goalW), 0, 1.2) : .8;
+  const aw = A.aways[A.aways.length - 1];
+  L.away = null; if (aw) { const n = A.sess.filter(x => x.s.start >= aw).length; if (n < 3) L.away = { t: aw, n }; }
+  const hr = new Date(now).getHours(); L.night = hr >= 22 || hr < 6; L.hour = hr;
+  return L;
+}
+// Options for drawing him as he is right now.
+function meOpts(A, more = {}) {
+  const L = A.life, r = (A.rank.i + A.rank.pct) / RANKS.length, m = g => clamp((.08 + .45 * r + .9 * L.gain[g]) * (.7 + .3 * Math.min(1, L.str[g] * 1.25)), .04, 1);
+  return { veins: A.marble.veins, scratch: A.scratch, mu: { a: (m('push') + m('pull')) / 2, c: m('push'), l: m('legs') }, fat: L.fat, dust: L.dusty ? Math.min(3, L.idle - 4) : 0, mood: meMood(A), pose: L.sore.arms ? 'sore' : '', wob: L.sore.legs, ...more };
+}
 function meMood(A) {
-  const x = A.sess[A.sess.length - 1]; if (!x) return '';
-  const now = Date.now(), d = (now - x.s.end) / DAYMS; if ((S.game && S.game.pauses || []).some(q => q.a <= now && (!q.b || q.b >= now))) return '';
-  return d > 6 || (A.scratch && d > 3) ? 'sleepy' : x.prs && d < 3 ? 'proud' : '';
+  const L = A.life, x = L.lastSess; if (!x || L.paused) return '';
+  if (L.dusty) return 'grumpy';
+  if (x.prs && L.now - (x.s.end || x.s.start) < 3 * 3600000) return 'proud';
+  if (L.night && !S.draft) return 'sleepy';
+  return x.prs && L.days < 1 ? 'proud' : L.energy < .35 ? 'tired' : '';
+}
+
+/* ---------- what he says ---------- */
+const pick = (a, k) => a[Math.floor(hash01(dayKey(Date.now()) + k, 9) * a.length) % a.length];
+const GN = { push: 'Push', pull: 'Pull', legs: 'Legs' };
+const dayN = n => n === 1 ? 'einem Tag' : n + ' Tagen';
+function coachLines(A) {
+  const L = A.life, out = [], wk = A.weeks[A.nowWk] || { lifts: 0 }, open = A.target - wk.lifts, x = L.lastSess, nx = DAYMETA[A.cyc.next] ? DAYMETA[A.cyc.next].name : 'Training';
+  const names = x ? x.prList.map(id => shortName((S.exercises[id] || { name: '' }).name)) : [], vis = visitor(A);
+  if (!x) return ['Wir kennen uns noch nicht. Zeig mir, was du kannst.', 'Erst trainieren, dann reden.'];
+  if (L.paused) return ['Pause ist Pause. Ich halte hier die Stellung.', 'Erst gesund, dann schwer. In der Reihenfolge.'];
+  if (L.away) return ['Noch ' + (3 - L.away.n) + (3 - L.away.n === 1 ? ' Einheit' : ' Einheiten') + ', dann komme ich nach Hause.'];
+  if (A.game && A.game.end) out.push('Ziel erreicht. Komm, wir machen das ordentlich zu Ende.');
+  if (L.days === 0) out.push(names.length ? pick([names[0] + ', Rekord. Einmal auf die Schulter klopfen. Einmal.', 'Rekord in ' + names[0] + '. Morgen fragt keiner mehr danach.', names[0] + ' war stark. Jetzt essen, dann schlafen.'], 'pr') : pick(['Erledigt. Essen, schlafen, wachsen.', 'Das war Arbeit. Gut so.', 'Abgehakt. Heute keine zweite Runde.'], 'done'));
+  if (L.sore.legs) out.push('Meine Beine sind Pudding. Heute läuft hier keiner Treppen zum Spaß.');
+  if (L.sore.arms) out.push('Ich kriege die Arme nicht hoch. Gutes Zeichen.');
+  if (L.energy < .55 && L.days >= 0 && !L.dusty) out.push('Heute Pause. Das ist kein Vorschlag.');
+  if (L.dusty) out.push(pick([L.days + ' Tage. Ich setze Staub an, du Ausreden.', 'Vor ' + dayN(L.days) + ' war hier zuletzt Betrieb. ' + nx + ' wartet.', 'Die Bank fragt nach dir. Seit ' + dayN(L.days) + '.'], 'dust'));
+  const weak = GROUPS.filter(g => L.last[g]).sort((a, b) => L.str[a] - L.str[b])[0];
+  if (weak && L.str[weak] < .72 && !L.dusty) { const d = Math.floor((L.now - L.last[weak]) / DAYMS); out.push(pick([GN[weak] + ' zuletzt vor ' + dayN(d) + '. Schau dir an, was von mir übrig ist.', d + ' Tage ohne ' + GN[weak] + '. Ich sehe das. Du siehst es auch.'], 'weak')); }
+  if (vis) out.push(vis.line);
+  if (L.days >= 1 && L.energy >= .55) {
+    const t = nextTarget(A); if (t) out.push(t);
+    out.push(pick([nx + ' wartet. Ausreden nicht.', 'Aufwärmen, Gewicht drauf, los.', nx + '. Sauber zählt mehr als schwer.', 'Du bist wach, ich bin wach. ' + nx + '.'], 'go'));
+  }
+  if (open > 0 && L.days >= 1) out.push(open === 1 ? 'Eine Einheit noch bis zum Wochenziel. Das lässt du nicht liegen.' : 'Noch ' + open + ' Einheiten diese Woche. Rechne selbst.');
+  if (open <= 0) out.push('Wochenziel steht. Alles ab hier ist Kür.');
+  const h = coachHints()[0]; if (h) out.push(h.t);
+  if (A.scratch) out.push(A.scratch > 1 ? 'Die Kratzer polierst du mit zwei vollen Wochen weg. Ich warte.' : 'Der Kratzer geht mit zwei vollen Wochen weg. Ich warte.');
+  out.push(pick(['Knie wackelt? Gewicht runter. Sofort.', 'Letzte Wiederholung unsauber? Dann zählt sie nicht.', 'Ablassen ist auch Training. Langsam.', 'Schmerz ist kein Ehrgeiz. Da hören wir auf.'], 'form'));
+  return out;
+}
+function nextTarget(A) {
+  const l = S.days[A.cyc.next] || []; for (const x of l) { const ex = S.exercises[x.id]; if (!ex || isTime(ex)) continue; const g = suggest(x.id, undefined, x.sets); if (g.from != null && g.w > g.from) return shortName(ex.name) + ' heute mit ' + fmt(g.w, 2) + ' kg. Du bist so weit.'; }
+  const f = l.find(x => S.exercises[x.id] && !isTime(S.exercises[x.id]) && exHistory(x.id).length); if (!f) return '';
+  const g = suggest(f.id, undefined, f.sets); return shortName(S.exercises[f.id].name) + ': ' + g.sets.map(s => s.r).join(', ') + ' mit ' + fmt(g.w, 2) + ' kg. Sauber.';
+}
+const POKES = ['Hände weg, ich arbeite.', 'Das zählt nicht als Training.', 'Noch einmal und du machst Planks.', 'Kitzeln baut keine Muskeln auf.', 'Ja? Nein? Dann ab an die Bank.'];
+let SAY = 0, POKED = '';
+const sayNow = A => { const l = coachLines(A); return POKED || l[SAY % l.length]; };
+
+/* ---------- visitors ---------- */
+const VISIT = { zeus: 'Zeus ist da. Er meint, Schulterdrücken sei seine Idee gewesen.', poseidon: 'Poseidon rudert schon. Du auch gleich?', hades: 'Hades schaut zu. Zieh das Kreuzheben sauber.', athene: 'Athene sagt: erst denken, dann drücken.', medusa: 'Medusa ist hier. Schau lieber auf den Latzug.', anubis: 'Anubis wiegt heute Hanteln statt Herzen.', ra: 'Ra ist da. Tiefer in die Squats, sagt er.', thor: 'Thor kriegt seinen Hammer hoch. Und du?', odin: 'Odin sieht alles. Auch halbe Wiederholungen.', loki: 'Loki war hier. Die Hanteln sind weg. Such sie.' };
+function visitor(A) {
+  const G = A.game, own = G ? MYTHS.filter(m => G.coll[m.id]) : []; if (!own.length || A.life.away) return null;
+  const fresh = own.find(m => dayKey(G.coll[m.id].t) === dayKey(Date.now())), k = dayKey(Date.now());
+  if (!fresh && hash01(k, 41) > .4) return null;
+  const m = fresh || own[Math.floor(hash01(k, 42) * own.length)]; return { m, up: !!G.coll[m.id].asc, line: VISIT[m.id] };
+}
+
+/* ---------- stakes ---------- */
+function stakeInfo(A) {
+  const L = A.life, now = Date.now(), on = now >= S.life.from, wk = A.weeks[A.nowWk] || { lifts: 0 };
+  const rows = [['Unter dem Wochenziel', A.jokerThisMonth ? 'der Joker rettet dich noch' : 'ein Level weg'], ['Zweite Woche ganz ohne Training', 'der letzte Boss holt seine Trophäe zurück'], ['Dritte Woche ganz ohne Training', 'Murmel zieht aus, drei Einheiten holen ihn heim']];
+  return `<p class="mu">${on ? 'Diese Woche: ' + wk.lifts + ' von ' + A.target + '.' : 'Gilt ab ' + fmtDate(S.life.from, true) + '. Bis dahin kann nichts verloren gehen.'}</p><div class="list" style="margin-top:6px">${rows.map(([a, b]) => `<div class="li"><span class="grow">${a}<br><span class="mu sm">${b}</span></span></div>`).join('')}</div><p class="mu sm" style="margin-top:10px">Verlorene Level kommen doppelt so schnell zurück. Material, Einheiten und Rekorde bleiben dir immer. Krank oder im Urlaub? Unter Strecke kannst du eine Pause eintragen, dann passiert nichts.</p>${A.debt > 0 && !L.away ? `<p style="margin-top:10px"><b>Noch ${fmt(A.debt, 0)} Glanz aufzuholen.</b> Bis dahin zählt jeder doppelt.</p>` : ''}`;
+}
+
+/* ===================== He trains along ===================== */
+function bossNow(A) {
+  const G = A.game; if (!G) return null; const rm = G.rematch;
+  if (rm) return { i: rm.i, id: rm.id, n: rm.n, hp: rm.rem.hp, left: rm.rem.left, again: 1 };
+  const b = G.boss; if (!b) return null; const hp = b.hp || Math.round(Math.max(G.avg, 1) * (b.gate - (b.i ? G.gates[b.i - 1] : 0)));
+  return { i: b.i, id: b.id, n: b.n, hp, left: b.hp ? b.left : hp };
+}
+// Damage of the sets that are done so far, record sets count twice.
+function draftDamage(A) {
+  const d = S.draft; if (!d) return 0; let v = 0;
+  for (const e of d.ex) { const ex = S.exercises[e.id]; if (!ex) continue; const best = A.best[e.id]; for (const x of normSets(e, ex)) { const q = x.w * x.r; v += best && e1rm(x.w, x.r, ex) > best + 1e-9 ? q * 2 : q; } }
+  return Math.round(v * (trait() === 'stark' ? 1.1 : 1));
+}
+const Arena = { key: '', dmg: 0 };
+function arenaHTML() { Arena.key = ''; Arena.dmg = -1; return S.draft && !S.draft.editOf ? `<button id="arena" class="arena ${S.settings.arenaOff ? 'off' : ''}" data-act="arena" aria-label="Murmel im Kampf, ein- oder ausklappen"><span class="stage"><span class="am"></span><span class="ab"></span><span class="hits"></span>${S.settings.arenaOff ? '' : `<span class="mu" id="duel">${duelLine()}</span>`}</span><span class="abar"><b></b><span class="bar"><i></i></span><span class="al"></span></span></button>` : ''; }
+function updateArena() {
+  const el = $('#arena'), d = S.draft; if (!el || !d) return;
+  const A = analyze(), b = bossNow(A), dmg = draftDamage(A), n = active(FX.cur), resting = !!Timer.mode && Timer.mode !== 'plank', left = b ? Math.max(0, b.left - dmg) : 0;
+  const done = FX.cur >= FX.cards.length, pose = done ? 'flex' : n && !resting ? poseFor(d.ex[n.i].id) : 'idle', mood = done || (b && !left) ? 'proud' : '', bm = b ? !left ? 'beat' : left < b.hp / 2 ? 'hurt' : '' : '';
+  const key = [pose, mood, A.rank.i].join(), bk = b ? b.id + bm : 'none';
+  if (!S.settings.arenaOff) {
+    const m = el.querySelector('.am'), o = el.querySelector('.ab');
+    if (m.dataset.k !== key) { m.dataset.k = key; m.innerHTML = marbleSVG(A.rank.i, meOpts(A, { pose, live: !['idle', 'flex'].includes(pose), mood, dust: 0, wob: 0, scratch: 0 })); }
+    if (o.dataset.k !== bk) { o.dataset.k = bk; o.innerHTML = b ? bossSVG(b.id, 'on', bm) : ''; }
+    if (Arena.dmg >= 0 && dmg > Arena.dmg && b && !calm()) {
+      const h = document.createElement('i'); h.textContent = '−' + fmt(dmg - Arena.dmg, 0); el.querySelector('.hits').appendChild(h); setTimeout(() => h.remove(), 1500);
+      o.classList.remove('hit'); void o.offsetWidth; o.classList.add('hit');
+    }
+  }
+  if (Arena.dmg >= 0 && b && !left && b.left - Arena.dmg > 0) toast(b.n + (b.again ? ' gibt die Trophäe zurück' : ' ist besiegt'));
+  Arena.dmg = dmg;
+  el.querySelector('.abar b').textContent = b ? b.n : 'Freie Bahn';
+  el.querySelector('.al').textContent = b ? fmt(left, 0) + ' kg' : fmt(dmg, 0) + ' kg bewegt';
+  el.querySelector('.bar i').style.width = b ? left / b.hp * 100 + '%' : '100%';
+}
+
+/* ===================== Growing up: report and generations ===================== */
+let LIFE0 = null;
+const lifeSnap = A => ({ n: A.level.n, away: !!A.life.away });
+function lifeReport(A) {
+  const o = LIFE0, out = []; LIFE0 = null; if (!o) return '';
+  if (o.away && !A.life.away) out.push('<h2>Murmel ist wieder zu Hause</h2><p class="mu">Drei Einheiten. Der Zettel ist weg, die Bank ist warm.</p>');
+  if (A.level.n > o.n) { const f = FURN.filter(q => q[0] > o.n && q[0] <= A.level.n).map(q => q[1]); out.push(`<h2>Level ${A.level.n}</h2><p class="mu">${f.length ? 'Neu im Zimmer: ' + f.join(', ') + '.' : 'Noch ' + fmt(A.level.toGo, 0) + ' Glanz bis Level ' + (A.level.n + 1) + '.'}</p>`); }
+  return out.map(h => `<div class="sec" style="text-align:center">${h}</div>`).join('');
+}
+const genName = i => (i + 1) + '. Generation';
+function hallHTML() {
+  const g = (S.life.gens || []); if (!g.length) return '';
+  return `<div class="sec"><h2>Ahnengalerie</h2><div class="list">${g.map((q, i) => `<div class="li"><span class="marble" style="width:84px;height:80px;flex:none">${marbleSVG(q.ri, { mu: q.mu, fat: q.fat, pose: 'flex' })}</span><span class="grow"><b>${genName(i)}, ${RANKS[q.ri].n}</b><br><span class="mu sm">Level ${q.lv}, ${q.n} Einheiten, ${q.prs} Rekorde, ${q.boss} Bosse${q.w1 ? '<br>' + fmt(q.w0, 1) + ' auf ' + fmt(q.w1, 1) + ' kg' : ''}<br>Vererbt: ${TRAITS[q.pass][0]}, ${TRAITS[q.pass][1]}</span></span></div>`).join('')}</div><button class="link" style="color:var(--mu)" data-act="genUndoAsk">Letzten Generationswechsel rückgängig machen</button></div>`;
+}
+function endBlock(A) {
+  if (!A.game || !A.game.end) return '';
+  const w = A.avg7;
+  return `<div class="block"><h2>Murmel ist am Ziel</h2><p>${w != null && w <= S.settings.goalW ? fmt(w, 1) + ' kg. Du hast es geschafft.' : 'Die Strecke ist vorbei' + (w != null ? ', du stehst bei ' + fmt(w, 1) + ' kg' : '') + '.'} Er zieht in die Ahnengalerie, und eine neue Murmel fängt an.</p><button class="btn pri wide" style="margin-top:14px" data-act="gen">Neue Generation beginnen</button></div>`;
+}
+let GTRAIT = 'stark';
+function genSheet() {
+  const A = analyze(), d = new Date(); d.setMonth(d.getMonth() + 4);
+  sheet(`<h2>Was gibt er weiter?</h2><p class="mu" style="margin-top:6px">Die neue Murmel beginnt wieder als Ton. Deine Einheiten, Rekorde und gesammelten Murmeln bleiben.</p>
+  <div class="list" style="margin-top:8px">${Object.entries(TRAITS).map(([k, t]) => `<button class="li" data-act="genTrait" data-k="${k}" aria-pressed="${GTRAIT === k}"><span class="grow"><b>${t[0]}</b><br><span class="mu sm">${t[1]}</span></span>${GTRAIT === k ? icon('check') : ''}</button>`).join('')}</div>
+  <div class="grid2"><div><label class="lb" for="gw">Nächstes Ziel in kg</label><input class="f" id="gw" inputmode="decimal" value="${deN(S.settings.goalW)}"></div><div><label class="lb" for="gd">Bis wann</label><input class="f" type="date" id="gd" value="${dayKey(d.getTime())}"></div></div>
+  <button class="btn pri wide" style="margin-top:18px" data-act="genGo">${genName(S.life.gens.length + 1)} beginnen</button>`);
+}
+function genGo(goalW, goalDate, now = Date.now()) {
+  const A = analyze(), L = A.life, born = S.life.born || 0, xs = A.sess.filter(x => x.s.start >= born), o = meOpts(A), w0 = S.game.w0 || A.startW;
+  S.life.gens.push({ t: now, ri: A.rank.i, lv: A.level.n, n: xs.length, prs: sum(xs.map(x => x.prs)), boss: A.game.bosses.filter(b => b.t).length, w0, w1: A.avg7 != null ? round(A.avg7, 1) : null, mu: o.mu, fat: L.fat, pass: GTRAIT, coll: Object.fromEntries(Object.entries(A.game.coll).map(([k, c]) => [k, { t: c.t, ...(c.asc ? { asc: c.asc } : {}) }])),
+    undo: { game: S.game, born, trait: S.life.trait, from: S.life.from, goalW: S.settings.goalW, goalDate: S.settings.goalDate } });
+  S.settings.goalW = goalW; S.settings.goalDate = goalDate; S.life.born = now; S.life.trait = GTRAIT; S.life.from = Math.max(S.life.from, weekStart(weekStart(now) + 8 * DAYMS));
+  S.game = { ...newGame(now, goalDate), from: now, ...(A.avg7 != null ? { w0: round(A.avg7, 1) } : {}) }; save();
+}
+function genUndo() {
+  const q = S.life.gens.pop(); if (!q) return; const u = q.undo;
+  S.game = u.game; S.life.born = u.born; S.life.trait = u.trait; S.life.from = u.from; S.settings.goalW = u.goalW; S.settings.goalDate = u.goalDate; save();
+}
+
+/* ===================== His room ===================== */
+// Things that move in with the level. The order is the order in which a basement gym grows.
+const FURN = [[1, 'Matte'], [2, 'Bank'], [4, 'Seitenturm'], [6, 'Kurzhanteln'], [8, 'Zielplakat'], [11, 'Zweiter Turm'], [14, 'Lampe'], [18, 'Teppich'], [23, 'Musikbox'], [28, 'Pflanze'], [34, 'Spiegel'], [42, 'Neonschild'], [52, 'Goldene Hanteln']];
+const nextFurn = n => FURN.find(f => f[0] > n);
+function windowScene(h, mon, day) {
+  const night = h >= 21 || h < 6, dusk = h >= 17 && h < 21, dawn = h >= 6 && h < 8, win = mon === 12 || mon <= 2;
+  const sky = night ? ['#0E1730', '#1E2B4A'] : dusk ? ['#5B4A7A', '#E08A5B'] : dawn ? ['#7FA6D6', '#F3C08A'] : ['#6FB2E4', '#CFE8F7'], green = mon >= 3 && mon <= 5 ? '#7DB35A' : mon >= 6 && mon <= 8 ? '#5C9A45' : '#B97A34';
+  return `<defs><linearGradient id="rmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient><clipPath id="rmWin"><rect x="26" y="40" width="104" height="86" rx="6"/></clipPath></defs>
+  <g clip-path="url(#rmWin)"><rect x="26" y="40" width="104" height="86" fill="url(#rmSky)"/>${night ? `<circle cx="106" cy="60" r="10" fill="#F6EBC4"/>${[[40, 56], [58, 72], [76, 52], [90, 84], [48, 90]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="1.3" fill="#fff"/>`).join('')}` : `<circle cx="52" cy="${dusk || dawn ? 98 : 62}" r="12" fill="${dusk ? '#FFB45E' : '#FFE07A'}"/>`}
+  <path d="M20 118Q52 96 84 110T140 100V130H20Z" fill="${win ? '#E6EFF6' : green}" ${night ? 'opacity=".55"' : ''}/><path d="M104 108l9-24 9 24Z" fill="${night ? '#1C3A2C' : '#3E6B45'}"/>${win ? `<path d="M107 100l6-16 6 16Z" fill="#F4FAFF"/>${calm() ? '' : `<g fill="#fff">${[34, 50, 66, 82, 98, 114].map((x, i) => `<circle cx="${x}" cy="40" r="${1.4 + i % 3 * .5}"><animate attributeName="cy" from="36" to="130" dur="${5 + i % 4 * 1.3}s" begin="-${i * 1.1}s" repeatCount="indefinite"/></circle>`).join('')}</g>`}` : ''}</g>
+  <rect x="26" y="40" width="104" height="86" rx="6" fill="none" stroke="#6A5138" stroke-width="7"/><path d="M78 43V123M29 83H127" stroke="#6A5138" stroke-width="4.5"/><path d="M20 130H136" stroke="#7C6145" stroke-width="7" stroke-linecap="round"/>`;
+}
+// What each beaten boss leaves on the shelf, about 34 wide around 0,0 and standing on y 0.
+const TROPHY = {
+  minotaur: '<path d="M-9-10C-20-12-22-24-17-32C-15-22-10-20-4-18ZM9-10C20-12 22-24 17-32C15-22 10-20 4-18Z" fill="#EFE3CB" stroke="#7D6A4C" stroke-width="1.6"/><path d="M-10-20H10L7-4Q0 1-7-4Z" fill="#7A4526" stroke="#3E2011" stroke-width="1.6"/>',
+  zyklop: '<circle cy="-15" r="14" fill="#FFFDF2" stroke="#33485E" stroke-width="2"/><circle cx="1" cy="-15" r="7.5" fill="#E8932F"/><circle cx="1" cy="-15" r="3.8" fill="#1C1714"/><path d="M-9 0H9" stroke="#33485E" stroke-width="3" stroke-linecap="round"/>',
+  hydra: '<path d="M-10 0C-14-14-2-16-8-30L-1-20L4-32L8-19L14-27C16-14 12-8 10 0Z" fill="#2F9A78" stroke="#0F4A3A" stroke-width="1.8" stroke-linejoin="round"/><path d="M-3 0l3-9 3 9Z" fill="#fff"/>',
+  kerberos: '<ellipse cy="-13" rx="16" ry="9" fill="none" stroke="#8E1F1B" stroke-width="6"/>' + [-14, -7, 0, 7, 14].map(x => `<path d="M${x - 3} ${-9 + (14 - Math.abs(x)) * .16}l3 7 3-7Z" fill="#DCE4EA" stroke="#17151C" stroke-width=".8"/>`).join(''),
+  kronos: '<path d="M-10 0H10M-10-32H10" stroke="#B9801C" stroke-width="4" stroke-linecap="round"/><path d="M-7-30H7C7-20 1-18 1-16S7-12 7-2H-7C-7-12-1-14-1-16S-7-20-7-30Z" fill="#CFE6F0" stroke="#5E7A88" stroke-width="1.4"/><path d="M-5-3C-4-8 0-9 0-10S4-8 5-3Z" fill="#E8B23A"/>',
+};
+function roomSVG(A, opt = {}) {
+  const L = A.life, n = A.level.n, has = i => n >= FURN[i][0], G = A.game, d = new Date(), mon = d.getMonth() + 1, day = d.getDate(), h = L.hour, night = h >= 21 || h < 6, vis = opt.vis, loki = vis && vis.m.id === 'loki';
+  const wall = night ? '#232C33' : { 12: '#33423B', 1: '#33423B', 2: '#33423B', 3: '#3C4A3A', 4: '#3C4A3A', 5: '#3C4A3A', 6: '#45483A', 7: '#45483A', 8: '#45483A', 9: '#463D34', 10: '#463D34', 11: '#403A3C' }[mon], fl = night ? '#33291F' : '#4B3A2A';
+  const slot = i => 196 + i * 40, bs = G ? G.bosses.filter(b => b.t).slice(-5) : [];
+  const shelf = bs.length || n >= 3 ? `<path d="M176 92H376" stroke="#6A5138" stroke-width="6" stroke-linecap="round"/><path d="M196 95v9M356 95v9" stroke="#6A5138" stroke-width="4"/>${bs.map((b, i) => `<g transform="translate(${slot(i)} 89)">${b.rem && b.rem.left > 0 ? '<ellipse cy="-1" rx="13" ry="3" fill="#C9C6BC" opacity=".5"/><path d="M-5-12q0-8 5-8t5 6q0 4-5 6v4M0-1v.1" stroke="#C9C6BC" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".7"/>' : TROPHY[b.id]}</g>`).join('')}` : '';
+  const tower = x => `<g><rect x="${x - 7}" y="118" width="14" height="196" rx="4" fill="#4E5B60"/>${Array.from({ length: 12 }, (_, i) => `<path d="M${x - 4} ${130 + i * 14}h8" stroke="#1B2224" stroke-width="2.6"/>`).join('')}<rect x="${x - 12}" y="206" width="24" height="17" rx="4" fill="#9AABB1" stroke="#2A3437" stroke-width="2"/><path d="M${x - 14} 314H${x + 14}" stroke="#394448" stroke-width="7" stroke-linecap="round"/></g>`;
+  const db = (x, y, g) => `<g transform="translate(${x} ${y})"><path d="M-8 0H8" stroke="#C3CDD6" stroke-width="3"/>${[-10, 10].map(v => `<rect x="${v - 3}" y="-8" width="6" height="16" rx="2" fill="${g ? '#F2C14E' : '#3F464F'}" stroke="#15191D"/>`).join('')}</g>`, gold = has(12);
+  return `<svg class="room" viewBox="0 24 390 352" role="img" aria-label="Murmels Zimmer, Level ${n}">
+  <rect width="390" height="390" fill="${wall}"/><rect y="304" width="390" height="86" fill="${fl}"/><path d="M0 304H390" stroke="#000" stroke-opacity=".35" stroke-width="3"/>${[330, 360].map(y => `<path d="M0 ${y}H390" stroke="#000" stroke-opacity=".12" stroke-width="2"/>`).join('')}
+  ${windowScene(h, mon, day)}${shelf}
+  ${has(4) ? `<g transform="rotate(-2 64 176)"><rect x="34" y="146" width="62" height="52" rx="3" fill="#E9E4D6"/><path d="M42 186l14-12 12 5 20-20" fill="none" stroke="#7FA83E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" transform="matrix(1 0 0 -1 0 354)"/><text x="65" y="162" text-anchor="middle" style="font-size:14px;font-weight:800;fill:#2A2320">${fmt(S.settings.goalW, 0)} kg</text></g>` : ''}
+  ${has(10) ? '<rect x="290" y="126" width="44" height="126" rx="20" fill="#9CB6BF" opacity=".5" stroke="#6A5138" stroke-width="5"/><path d="M302 160l18-20M302 178l24-27" stroke="#fff" stroke-width="3" opacity=".4"/>' : ''}
+  ${has(11) ? `<text x="196" y="138" text-anchor="middle" style="font-size:23px;font-weight:800;fill:none;stroke:#F28CB1;stroke-width:1.4;letter-spacing:2px;filter:drop-shadow(0 0 5px #E0688F)">MURMEL</text>` : ''}
+  ${has(2) ? tower(364) : ''}${has(5) ? tower(150) : ''}
+  ${has(6) ? `<path d="M22 304V214" stroke="#394448" stroke-width="5"/><path d="M8 216L16 190H30L38 216Z" fill="#E0B45A"/>${night ? '<path d="M8 216L-24 304H72L38 216Z" fill="#FFE28A" opacity=".13"/>' : ''}` : ''}
+  ${has(9) ? '<path d="M322 304l4-28h22l4 28Z" fill="#B5613A" transform="translate(-6 0)"/><path d="M331 276C310 262 312 240 318 232C326 244 330 258 331 276C330 250 336 232 346 226C350 246 342 264 331 276Z" fill="#5E9A3E" stroke="#2F5A22" stroke-width="2"/>' : ''}
+  ${has(7) ? '<ellipse cx="195" cy="352" rx="136" ry="25" fill="#7E3A4E"/><ellipse cx="195" cy="352" rx="116" ry="19" fill="none" stroke="#D9A0AE" stroke-width="2.5" stroke-dasharray="7 6"/>' : '<ellipse cx="195" cy="354" rx="106" ry="15" fill="#3B6E8F"/>'}
+  ${has(1) ? '<rect x="24" y="286" width="92" height="12" rx="6" fill="#5F6E68" stroke="#27302D" stroke-width="2"/><path d="M42 298V328M98 298V328" stroke="#3A4642" stroke-width="7"/><path d="M32 328H52M88 328H108" stroke="#3A4642" stroke-width="6" stroke-linecap="round"/>' : ''}
+  ${has(3) && !loki ? `<path d="M284 330H344" stroke="#394448" stroke-width="6" stroke-linecap="round"/>${db(296, 320, gold)}${db(330, 320, gold)}${db(314, 338, gold)}` : ''}
+  ${has(8) ? '<rect x="116" y="264" width="26" height="40" rx="5" fill="#23282C" stroke="#0C0F10" stroke-width="2"/><circle cx="129" cy="291" r="8" fill="#4E5B60"/><circle cx="129" cy="273" r="4" fill="#4E5B60"/>' : ''}
+  ${mon === 12 || (mon === 1 && day <= 6) ? '<g transform="translate(262 304)"><path d="M-3 0h6v-12h-6Z" fill="#5B3B22"/><path d="M-26-12L0-46L26-12ZM-21-34L0-66L21-34ZM-15-54L0-82L15-54Z" fill="#2F6B45" stroke="#1C4329" stroke-width="2" stroke-linejoin="round"/>' + [[-12, -18, '#E0483E'], [8, -22, '#F2C14E'], [-6, -40, '#8FE0E8'], [9, -44, '#E0688F'], [0, -60, '#F2C14E']].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${p[2]}"/>`).join('') + '<path d="M0-94l3 7 7 .6-5 5 1.6 7L0-78l-6.6 3.6L-5-81l-5-5 7-.6Z" fill="#FFD25E"/></g>' : ''}
+  ${mon === 10 && day >= 15 || mon === 11 && day <= 2 ? '<g transform="translate(262 304)"><ellipse cy="-14" rx="20" ry="15" fill="#E77E22" stroke="#7A3606" stroke-width="2"/><path d="M-9-18l4-6 4 6ZM3-18l4-6 4 6ZM-11-10Q0 0 11-10Q0-5-11-10Z" fill="#2A1002"/><path d="M0-28q1-6 6-7" stroke="#4E8A34" stroke-width="4" fill="none"/></g>' : ''}
+  ${mon === 12 && day === 20 ? '<g transform="translate(286 304)"><path d="M-20 0h40v-18h-40Z" fill="#F3D9B8"/><path d="M-20-18h40v5q-5 6-10 0t-10 0-10 0-10 0Z" fill="#E0688F"/><path d="M0-18v-10" stroke="#fff" stroke-width="4"/><path d="M0-38q5 6 0 10q-5-4 0-10Z" fill="#FFC23D"/></g>' : ''}
+  ${vis ? `<ellipse cx="82" cy="362" rx="38" ry="8" fill="#000" opacity=".25"/>${charSVG(vis.m, vis.up ? 'up' : 'on').replace('<svg ', '<svg x="30" y="260" width="104" height="104" ')}` : ''}
+  ${opt.away ? '<g transform="rotate(-6 195 340)"><rect x="150" y="312" width="92" height="58" rx="3" fill="#F4EFE0" stroke="#B9B09A" stroke-width="1.5"/><path d="M162 328h66M162 340h70M162 352h42" stroke="#6E6656" stroke-width="2.4" stroke-linecap="round"/></g>' : '<ellipse cx="195" cy="364" rx="76" ry="11" fill="#000" opacity=".28"/>'}
+  ${L.dusty || opt.away ? '<path d="M0 0H60Q40 14 34 30Q18 32 0 58ZM18 0Q20 22 0 34M40 0Q34 18 0 20" fill="none" stroke="#C9C6BC" stroke-opacity=".45" stroke-width="1.6"/>' : ''}</svg>`;
+}
+const sbar = (n, v, c, sub) => `<div><span>${n}</span><em><i style="width:${Math.round(clamp(v, 0, 1) * 100)}%;background:${c}"></i></em>${sub ? `<small>${sub}</small>` : ''}</div>`;
+function lifeHead(A, egg) {
+  const L = A.life, lv = A.level, away = L.away, vis = visitor(A);
+  return `<button class="say" data-act="sayMore" aria-label="Nächster Spruch">${esc(away ? 'Zettel auf dem Boden: Drei Wochen ohne dich. Ich bin dann mal weg. Drei Einheiten und ich komme heim. ' + (away.n ? 'Stand: ' + away.n + ' von 3.' : '') : sayNow(A))}</button>
+  <div class="scene">${roomSVG(A, { vis, away: !!away })}${away ? '' : `<button class="me" id="me" data-act="poke" aria-label="Murmel anstupsen">${marbleSVG(A.rank.i, meOpts(A, { deco: egg && egg.deco }))}</button>`}</div>
+  <button class="lvl" data-act="tab" data-v="murmel"><span class="big">${lv.n}</span><span class="grow"><b>Level ${lv.n}, aus ${A.rank.r.n}</b><span class="segs">${Array.from({ length: 10 }, (_, i) => `<i class="${lv.pct * 10 > i + .05 ? 'on' : ''}"></i>`).join('')}</span><small>${fmt(lv.toGo, 0)} Glanz bis Level ${lv.n + 1}${A.debt ? ', zählt gerade doppelt' : ''}</small></span></button>
+  <div class="needs">${sbar('Push', L.str.push, 'var(--dc)')}${sbar('Pull', L.str.pull, 'var(--db)')}${sbar('Legs', L.str.legs, 'var(--da)')}${sbar('Energie', L.energy, 'var(--amber)')}</div>`;
 }
 
 /* ===================== Body map ===================== */
@@ -1901,7 +2221,7 @@ function planRows(day) {
   }).join('');
 }
 function vHome() {
-  const A = analyze(), egg = todayEgg(), rk = A.rank, d = S.draft, day = d ? d.day : A.cyc.next, dm = dayMeta(day), name = d ? dayTitle(d) : dm.name;
+  const A = analyze(), egg = todayEgg(), d = S.draft, day = d ? d.day : A.cyc.next, dm = dayMeta(day), name = d ? dayTitle(d) : dm.name;
   const wk = A.weeks[A.nowWk] || { lifts: 0, cardio: 0 }, hints = coachHints(), h0 = hints[0], R = road();
   const today = dayKey(Date.now()), ws = weekStart(Date.now()), doneToday = A.list.filter(s => dayKey(s.start) === today).pop();
   const week = Array.from({ length: 7 }, (_, i) => { const k = dayKey(ws + i * DAYMS + 3 * 3600000), s = A.list.find(x => dayKey(x.start) === k), c = S.cardio.some(x => dayKey(x.t) === k);
@@ -1912,17 +2232,16 @@ function vHome() {
   return `
   <div class="row between"><p class="mu">${fmtDateLong(Date.now())}</p><button class="iconbtn" data-act="settings" aria-label="Einstellungen" style="margin-right:-10px">${icon('gear')}</button></div>
   ${egg ? `<p style="margin-top:8px">${egg.e} ${esc(egg.t)}</p>` : ''}
-  ${doneToday && !d ? `<p style="margin-top:8px"><b>${esc(dayTitle(doneToday))} ist für heute geschafft.</b> <span class="mu">Danach kommt:</span></p>` : ''}
-  <div class="hero ${name.length > 6 ? 'long' : ''}"><div><h1>${esc(name)}</h1><p style="margin-top:12px">${d ? 'Läuft seit ' + fmtTime(d.start) + ', ' + draftDone() + ' von ' + draftAll() + ' Sätzen' : esc(dm.focus)}</p>${d ? '' : `<p class="mu">Etwa ${estMinutes(day)} Minuten</p>`}</div>
-    <button class="marble" data-act="tab" data-v="murmel" aria-label="Murmel aus ${rk.r.n} ansehen">${marbleSVG(rk.i, { veins: A.marble.veins, m: A.marble, scratch: A.scratch, mood: meMood(A), deco: egg && egg.deco })}</button></div>
-  ${d ? '<button class="btn pri wide big" data-act="openSess">Weiter trainieren</button>' : `<button class="btn ${doneToday ? '' : 'pri'} wide big" data-act="start" data-day="${day}">Training starten</button>
+  ${lifeHead(A, egg)}
+  ${endBlock(A)}
+  ${d ? `<button class="btn pri wide big" style="margin-top:20px" data-act="openSess">${esc(name)} fortsetzen, ${draftDone()} von ${draftAll()}</button>` : `<button class="btn ${doneToday ? '' : 'pri'} wide big" style="margin-top:20px" data-act="start" data-day="${day}">${esc(name)} starten</button>
   <div class="grid2" style="margin-top:10px"><button class="btn" data-act="start" data-day="${day}" data-quick="1">Kurz, 30 min</button><button class="btn" data-act="pickDay">Anderer Tag</button></div>
+  <div class="today"><h2>${esc(name)}</h2><p class="mu">${doneToday ? esc(dayTitle(doneToday)) + ' ist geschafft, das hier kommt als Nächstes. ' : ''}${esc(dm.focus)}, etwa ${estMinutes(day)} Minuten</p></div>
   <div class="plan list">${planRows(day)}</div>`}
   <div class="block" style="margin-top:20px"><div class="row between"><h2>Diese Woche</h2><span class="mu">${wk.lifts} von ${A.target}</span></div><div class="week">${week}</div>
     <p class="mu sm" style="margin-top:12px">${A.streak ? 'Serie: ' + A.streak + (A.streak === 1 ? ' Woche' : ' Wochen') + ' am Stück.' : 'Mit ' + A.target + ' Einheiten startet deine Serie.'}${A.streak && A.jokerThisMonth ? ' Dein Monatsjoker ist noch da.' : ''}</p></div>
   ${A.game ? `<div class="block">${bossHTML(A.game, true)}</div>` : ''}
-  <div class="block"><h2>Coach</h2><p>${h0 ? esc(h0.t) : 'Alles im Plan. Trainier wie vorgeschlagen und bewerte jede Übung am Ende.'}</p>
-    <div class="row" style="gap:22px;flex-wrap:wrap">${h0 && h0.act ? `<button class="link" data-act="${h0.act}" ${attrs(h0.data)}>${h0.label}</button>` : ''}<button class="link" style="color:var(--tx)" data-act="coach">${hints.length > 1 ? 'Alle ' + hints.length + ' Hinweise' : 'Coach öffnen'}</button></div></div>
+  <div class="block"><h2>Coach</h2>${h0 ? `<p>${esc(h0.t)}</p>` : '<p class="mu">Alles im Plan.</p>'}<div class="row" style="gap:22px;flex-wrap:wrap">${h0 && h0.act ? `<button class="link" data-act="${h0.act}" ${attrs(h0.data)}>${h0.label}</button>` : ''}<button class="link" style="color:var(--tx)" data-act="coach">${hints.length > 1 ? 'Alle ' + hints.length + ' Hinweise' : 'Coach öffnen'}</button></div></div>
   <div class="block"><div class="row between"><h2>Weg zu ${fmt(S.settings.goalW, 1)} kg</h2><button class="link" data-act="addWeight">Eintragen</button></div>
     ${A.avg7 != null ? `<button style="width:100%;text-align:left" data-act="road"><span class="row" style="align-items:flex-end;margin:6px 0 10px"><span><span class="num" style="font-size:44px">${fmt(A.avg7, 1)}</span> kg</span><span class="grow">${spark(pts)}</span></span></button>` : ''}
     <p class="mu sm">${R.text}</p>
@@ -2034,13 +2353,17 @@ function vMurmel() {
   if (SUB.murmel === 'run') return `<h1>Strecke</h1>${head}${vRun()}`;
   if (SUB.murmel === 'coll') return `<h1>Sammlung</h1>${head}${vColl()}`;
   return `<h1>${rk.r.n}${rk.stars ? ', ' + rk.stars + (rk.stars > 1 ? ' Sterne' : ' Stern') : ''}</h1>${head}
-  <div id="roll" class="marble">${marbleSVG(rk.i, { pct: rk.pct, veins: m.veins, m, scratch: A.scratch, mood: meMood(A), deco: egg && egg.deco })}</div>
-  <p style="margin-top:16px;font-weight:600">${fmt(A.glanz, 0)} Glanz, noch ${fmt(rk.toGo, 0)} bis ${rk.nextName}</p><div class="bar" style="margin-top:10px"><i style="width:${rk.pct * 100}%"></i></div>
-  ${sessBars(m.veins)}<p class="mu" style="margin-top:12px">${n ? (n === 1 ? 'Ein Balken für deine erste Einheit' : 'Jeder Balken ist eine Einheit') + ' aus dieser Stufe, mit goldener Spitze bei einem Rekord. Mit jedem Glanz wächst deine Muskulatur.' + (GEAR[rk.i + 1] ? ' ' + RANKS[rk.i + 1].n + ' bringt dir ' + GEAR[rk.i + 1] + '.' : '') + (A.scratch ? ' <b>' + (A.scratch > 1 ? A.scratch + ' Kratzer' : 'Ein Kratzer') + ' von verpassten Wochen.</b> Zwei volle Wochen am Stück polieren sie weg.' : '') : 'Jede Einheit wird hier ein Balken in der Farbe ihres Tages.'}</p>
+  <div id="roll" class="marble">${marbleSVG(rk.i, meOpts(A, { deco: egg && egg.deco }))}</div>
+  <p style="margin-top:16px;font-weight:600">Level ${A.level.n}. ${fmt(A.glanz, 0)} Glanz, noch ${fmt(rk.toGo, 0)} bis ${rk.nextName}</p><div class="bar" style="margin-top:10px"><i style="width:${rk.pct * 100}%"></i></div>
+  ${sessBars(m.veins)}<p class="mu" style="margin-top:12px">${n ? (n === 1 ? 'Ein Balken für deine erste Einheit' : 'Jeder Balken ist eine Einheit') + ' aus dieser Stufe, mit goldener Spitze bei einem Rekord.' + (GEAR[rk.i + 1] ? ' ' + RANKS[rk.i + 1].n + ' bringt dir ' + GEAR[rk.i + 1] + '.' : '') + (A.scratch ? ' <b>' + (A.scratch > 1 ? A.scratch + ' Kratzer' : 'Ein Kratzer') + ' von verpassten Wochen.</b> Zwei volle Wochen am Stück polieren sie weg.' : '') : 'Jede Einheit wird hier ein Balken in der Farbe ihres Tages.'}</p>
+  <div class="sec"><h2>Sein Körper ist dein Training</h2><div class="list">${GROUPS.map(g => `<div class="li" style="padding:11px 0"><span class="grow"><b class="c-${DAYMETA[g].col}">${GN[g]}</b><br><span class="mu sm">${A.life.last[g] ? 'zuletzt ' + relDay(A.life.last[g]) : 'noch nie trainiert'}</span></span><span style="text-align:right"><b>${A.life.gain[g] >= 0 ? '+' : '−'}${fmt(Math.abs(A.life.gain[g]) * 100, 0)} %</b><br><span class="mu sm">Kraft seit Beginn</span></span></div>`).join('')}</div><p class="mu sm" style="margin-top:8px">Push formt Brust und Arme, Pull die Arme, Legs die Beine. Ab dem sechsten Tag ohne die Muskelgruppe wird sie wieder dünner. Schlanker wird er mit deinem Gewicht.</p></div>
+  <div class="sec"><h2>Was auf dem Spiel steht</h2>${stakeInfo(A)}</div>
+  <div class="sec"><h2>Sein Zimmer</h2><p class="mu">${nextFurn(A.level.n) ? 'Als Nächstes zieht ein: <b style="color:var(--tx)">' + nextFurn(A.level.n)[1] + '</b> ab Level ' + nextFurn(A.level.n)[0] + '.' : 'Alles ist eingezogen.'} Besiegte Bosse lassen etwas auf dem Regal, und deine gesammelten Götter kommen zu Besuch.</p></div>
+  ${hallHTML()}
   <div class="sec"><h2>Gesammelt</h2><div class="list">${[[m.veins.filter(x => x.pr).length, 'Rekordeinheiten', 'in dieser Stufe'], [m.rings || 0, 'volle Wochen', 'mit erreichtem Ziel'], [(m.stars || []).length, 'Runden', 'Push, Pull, Legs in Folge'], [(m.marks || []).length, 'Bosse', 'besiegt']].map(([c, t, d]) => `<div class="li" style="padding:10px 0"><b style="min-width:28px;font-size:20px">${c}</b><span>${t} <span class="mu">${d}</span></span></div>`).join('')}</div></div>
   <div class="sec"><h2>Dein Regal</h2><div class="shelf">${RANKS.map((r, i) => { const q = A.marbles.find(x => x.i === i); return q ? `<div><div class="marble">${marbleSVG(i, { veins: q.veins, m: q })}</div>${r.n}</div>` : `<div class="off"><b></b>${r.n}</div>`; }).join('')}</div></div>
   <div class="sec"><h2>Serie: ${A.streak} ${A.streak === 1 ? 'Woche' : 'Wochen'}</h2><p class="mu">Eine Woche zählt ab ${A.target} Einheiten. Einmal im Monat rettet dich der Joker${A.jokerThisMonth ? ', er ist noch da' : ', er ist für diesen Monat verbraucht'}. Beste Serie: ${A.bestStreak}.</p>
-    ${wks.length ? `<div class="list" style="margin-top:8px">${wks.map(w => `<div class="li"><span class="grow"><span class="t">Woche ab ${fmtDate(fromKey(w.k))}</span><br><span class="mu sm">${w.lifts} von ${A.target} Einheiten, ${st[w.status]}</span></span><b>+${fmt(w.glanz + w.sessGlanz, 0)}</b></div>`).join('')}</div>` : ''}</div>
+    ${wks.length ? `<div class="list" style="margin-top:8px">${wks.map(w => `<div class="li"><span class="grow"><span class="t">Woche ab ${fmtDate(fromKey(w.k))}</span><br><span class="mu sm">${w.lifts} von ${A.target} Einheiten, ${st[w.status]}${w.lost ? ', ein Level verloren' : ''}</span></span><b>+${fmt(w.glanz + w.sessGlanz, 0)}</b></div>`).join('')}</div>` : ''}</div>
   <div class="sec"><h2>Letzte Rekorde</h2>${recs.length ? `<div class="list">${recs.map(r => { const ex = S.exercises[r.id]; return `<button class="li" data-act="exDetail" data-id="${r.id}"><span class="grow"><span class="t">${esc(shortName(ex.name))}</span><br><span class="mu sm">${fmtDate(r.t, true)}</span></span><b>${isTime(ex) ? fmt(r.p.e1, 0) + ' s' : fmt(r.p.topW, 2) + ' kg'}</b></button>`; }).join('')}</div>` : '<p class="mu">Sobald du dich in einer Übung steigerst, steht es hier.</p>'}</div>
   <div class="sec"><h2>So entsteht Glanz</h2><p class="mu">Jede Einheit bringt 40, jeder Satz 2, jede Steigerung 10 und jeder Rekord 25. Das Wochenziel bringt 100, mit längerer Serie bis zu 200. Das Laufband bringt 15 pro Einheit.</p></div>
   <div class="sec"><h2>Tagebuch</h2>${diaryBlock()}</div>`;
@@ -2103,7 +2426,7 @@ function renderSession() {
       <div class="grow"><b>${d.editOf ? 'Bearbeiten: ' : ''}${esc(dayTitle(d))}</b> <span class="mu" id="sessClock">${d.editOf ? fmtDate(d.start, true) : fmtDur((Date.now() - d.start) / 1000)}</span></div>
       <button class="iconbtn" data-act="overview" aria-label="Übersicht">${icon('list')}</button>
       <button class="iconbtn" data-act="sessMenu" aria-label="Optionen">${icon('dots')}</button>
-    </div><div class="fx-prog" id="fxProg">${progHTML()}</div><p class="mu sm" id="duel" style="text-align:center;min-height:20px">${duelLine()}</p></div>
+    </div><div class="fx-prog" id="fxProg">${progHTML()}</div>${arenaHTML()}${d.editOf || S.settings.arenaOff ? '<p class="mu sm" id="duel" style="text-align:center;min-height:20px">' + duelLine() + '</p>' : ''}</div>
   <div class="fx-track" id="track">${FX.cards.map((g, c) => `<section class="fx-card" id="card-${c}"><div class="fx-in">${cardHTML(c)}</div></section>`).join('')}<section class="fx-card" id="card-${FX.cards.length}"><div class="fx-in">${summaryHTML()}</div></section></div>
   <div class="fx-dock" id="dock"></div>`;
   const tr = $('#track');
@@ -2224,6 +2547,7 @@ function summaryHTML() {
 function refreshSummary() { const el = $('#card-' + FX.cards.length + ' .fx-in'); if (el && !el.contains(document.activeElement)) el.innerHTML = summaryHTML(); }
 function renderDock() {
   const dk = $('#dock'); if (!dk || !S.draft) return;
+  updateArena();
   if (Timer.mode) { Timer.draw(); return; }
   const d = S.draft, c = FX.cur;
   if (c >= FX.cards.length) { dk.innerHTML = `<button class="dockbtn" data-act="finish">${d.editOf ? 'Änderungen speichern' : 'Einheit beenden'}</button>`; return; }
@@ -2276,7 +2600,7 @@ function finishSession(force) {
     if (k >= 0) S.sessions[k] = clean; else S.sessions.push(clean);
     S.draft = null; save(); render(); toast('Gespeichert'); return;
   }
-  const B = analyze(), g0 = B.glanz, r0 = B.rank.i, met0 = (B.weeks[B.nowWk] || {}).status === 'met';
+  const B = analyze(), g0 = B.glanz, r0 = B.rank.i, met0 = (B.weeks[B.nowWk] || {}).status === 'met'; LIFE0 = lifeSnap(B);
   S.sessions.push(clean); S.draft = null; if (S.adj) clean.ex.forEach(e => { delete S.adj[e.id]; }); save(); updateBadge();
   const A = analyze(); render();
   document.documentElement.style.setProperty('--day', `var(--${dayMeta(clean.day).col})`);
@@ -2289,11 +2613,11 @@ function showReport(s, info, gain, rankUp, met, A) {
     return `<div class="li"><span class="grow">${nm(e.id)}</span><span class="${d > 0 ? 'c-day' : d < 0 ? 'c-amber' : 'mu'} sm">${d ? (d > 0 ? '+' : '−') + fmt(Math.abs(d), 2) : 'gleich'}</span><b style="min-width:70px;text-align:right">${fmt(g.w, 2)} kg</b></div>`; }).join('');
   overlay(`<h1 style="font-size:40px;margin-top:14px">${esc(dayTitle(s))} geschafft</h1>
     <p class="mu" style="margin-top:8px">${info.setsDone} Sätze in ${fmtMin(s.end - s.start)}, ${fmt(info.vol, 0)} kg bewegt</p>
-    <div class="marble" style="width:230px;height:230px;margin:24px auto 18px">${marbleSVG(m.i, { veins: m.veins, m, fresh: true, scratch: m === A.marble ? A.scratch : 0, pct: m === A.marble ? A.rank.pct : 1, mood: meMood(A) })}</div>${sessBars(m.veins, true)}
+    <div class="marble" style="width:230px;height:230px;margin:24px auto 18px">${marbleSVG(A.rank.i, meOpts(A, { pose: 'flex', wob: 0 }))}</div>${sessBars(m.veins, true)}
     <p style="text-align:center;font-size:20px;font-weight:700">+${fmt(gain, 0)} Glanz</p>
     <p class="mu" style="text-align:center;margin-top:4px">${rankUp ? 'Diese Murmel ist fertig und liegt im Regal. Die nächste ist aus ' + A.rank.r.n + (GEAR[A.rank.i] ? ' und bringt dir ' + GEAR[A.rank.i] : '') + '.' : 'Noch ' + fmt(A.rank.toGo, 0) + ' bis ' + A.rank.nextName}</p>
     ${info.prs || met ? `<div class="sec">${info.prs ? `<p><b>${info.prs > 1 ? info.prs + ' Rekorde' : 'Ein Rekord'}:</b> ${info.prList.map(nm).join(', ')}</p>` : ''}${met ? `<p style="margin-top:6px"><b>Wochenziel erreicht.</b> Deine Serie steht bei ${A.streak} ${A.streak === 1 ? 'Woche' : 'Wochen'}.</p>` : ''}</div>` : ''}
-    ${gameReport(s.id)}
+    ${lifeReport(A)}${gameReport(s.id)}
     ${nxt ? `<div class="sec"><h2>Nächstes Mal</h2><div class="list">${nxt}</div></div>` : ''}
     <button class="btn pri wide big sec" data-act="closeOver">Fertig</button>`);
   const gq = A.game && A.game.bySess[s.id] || {};
@@ -2850,6 +3174,12 @@ const ACT = {
   },
   effort: el => { const i = +el.dataset.i, e = S.draft.ex[i]; e.effort = +el.dataset.v; save(); refreshCard(cardOf(i)); buzz(10); },
   skipOne: el => { const i = +el.dataset.i, e = S.draft.ex[i]; e.warm = (e.warm || []).filter((x, j) => j !== +el.dataset.j); FX.sel = null; save(); refreshCard(cardOf(i)); buzz(10); },
+  poke: () => { const A = analyze(); POKED = pick(POKES, 'p' + (++SAY)); const m = $('#me'), s = $('.say'); buzz(12); if (s) s.textContent = POKED; if (m) { m.classList.remove('boing'); void m.offsetWidth; m.classList.add('boing'); } clearTimeout(Arena.p); Arena.p = setTimeout(() => { POKED = ''; const q = $('.say'); if (q && !A.life.away) q.textContent = sayNow(analyze()); }, 2600); },
+  sayMore: () => { POKED = ''; SAY++; const s = $('.say'), A = analyze(); if (s && !A.life.away) s.textContent = sayNow(A); buzz(8); },
+  arena: () => { S.settings.arenaOff = !S.settings.arenaOff; save(); const y = $('#card-' + FX.cur) ? $('#card-' + FX.cur).scrollTop : 0; renderSession(); if ($('#card-' + FX.cur)) $('#card-' + FX.cur).scrollTop = y; },
+  gen: () => genSheet(), genTrait: el => { const w = $('#gw').value, d = $('#gd').value; GTRAIT = el.dataset.k; genSheet(); $('#gw').value = w; $('#gd').value = d; },
+  genGo: () => { const w = num($('#gw').value), d = $('#gd').value; if (!(w > 30 && w < 250)) return toast('Bitte ein Zielgewicht eintragen'); if (!d || fromKey(d) < Date.now() + 28 * DAYMS) return toast('Der Termin sollte mindestens vier Wochen entfernt sein'); genGo(w, d); closeSheet(); render(); window.scrollTo(0, 0); confetti(); chime(); },
+  genUndoAsk: () => confirmSheet('Zurück zur vorherigen Murmel? Deine Einheiten bleiben.', 'Zurückholen', 'genUndo'), genUndo: () => { genUndo(); closeSheet(); render(); },
   skipWarm: el => { const e = S.draft.ex[+el.dataset.i]; e.warm = []; save(); refreshCard(cardOf(+el.dataset.i)); },
   recap: el => Story.open(el.dataset.mk),
   storyClose: () => Story.close(),
