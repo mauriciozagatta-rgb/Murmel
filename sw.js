@@ -1,5 +1,5 @@
 // Murmel offline cache: network first, cache fallback.
-const C = 'murmel-v9-3';
+const C = 'murmel-v9-3-1';
 const SHELL = ['./Murmel.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => { }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
