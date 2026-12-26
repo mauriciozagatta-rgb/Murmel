@@ -275,6 +275,7 @@ details.fold>div{padding-bottom:22px}
 .lvl b{font-size:17px}.lvl small{display:block;color:var(--mu);font-size:14px}.segs{display:flex;gap:4px;margin:7px 0 6px}.segs i{flex:1;height:10px;border-radius:3px;background:var(--s2)}.segs .on{background:var(--day)}
 .needs{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.needs span{font-size:14px;color:var(--mu)}.needs em{display:block;height:8px;border-radius:4px;background:var(--s2);margin-top:5px;overflow:hidden}.needs i{display:block;height:100%}
 .today{margin:28px 0 0}.today p{margin-top:4px}
+@keyframes hot{50%{opacity:.62}}.hot{animation:hot 2.4s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.hot{animation:none}}
 .arena{display:block;width:100%;text-align:left;background:var(--s1);border-radius:var(--r2);overflow:hidden;margin:6px 0 4px}.arena:active{opacity:1}
 .arena .stage{display:block;position:relative;height:92px;border-bottom:2px solid var(--s3)}.arena.off .stage{display:none}
 .arena .am,.arena .ab{position:absolute;bottom:1px;height:90px}.arena .am{left:5%;width:95px}.arena .ab{right:4%;width:92px}#duel{display:block}.arena #duel{position:absolute;left:29%;right:29%;top:50%;transform:translateY(-50%);text-align:center;font-size:13.5px;line-height:1.35}.arena .stage svg{display:block;width:100%;height:100%}
@@ -304,7 +305,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '9.3.1';
+const VERSION = '9.4';
 const PLAN_VERSION = 11;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -1990,7 +1991,17 @@ const KEYS = 'keyTimes="0;.1;.42;.58;1" calcMode="spline" keySplines=".4 0 .6 1;
 const move = (at, a, b) => a === b ? '' : `<animate attributeName="${at}" values="${a};${a};${b};${b};${a}" ${KEYS}/>`;
 const shift = (a, b) => `<animateTransform attributeName="transform" type="translate" values="${a};${a};${b};${b};${a}" ${KEYS}/>`;
 // o: veins, scratch, mood, pose, live (moving), mu {a: arms, c: chest, l: legs}, fat 1 = start weight, 0 = goal, dust, wob, deco
+// Muscles warm up with every finished set. h: 0 to 1 per muscle, drawn as wide soft strokes, without filters.
+const HOT = ri => ri === 4 || ri === 6 || ri === 7 ? ['#FF2F5E', '#FFC2D0'] : ['#FF6A1A', '#FFD27A'];
+const glowPath = (d, h, w, ri, an = '') => { if (!(h > 0)) return ''; const [c, l] = HOT(ri); return `<g class="hot" fill="none" stroke-linecap="round" stroke-linejoin="round">${[[w * 1.5, .16, c], [w * 1.05, .34, c], [w * .62, .55, c], [w * .26, .7 * h, l]].map(q => `<path d="${d}" stroke="${q[2]}" stroke-width="${q[0].toFixed(1)}" opacity="${(q[1] * (.35 + .65 * h)).toFixed(2)}">${an}</path>`).join('')}</g>`; };
+function sessHeat(ex) {
+  const n = {}, m = {}; for (const e of ex) { const d = S.exercises[e.id]; if (!d) continue; n[d.muscle] = (n[d.muscle] || 0) + e.sets.filter(x => x.done).length; m[d.muscle] = (m[d.muscle] || 0) + e.sets.length; }
+  return Object.fromEntries(Object.keys(n).filter(k => n[k]).map(k => [k, clamp(n[k] / Math.max(3, m[k]), .15, 1)]));
+}
+// after the session he cools down within three hours
+function coolHeat(A) { const x = A.life.lastSess, q = x ? 1 - (Date.now() - (x.s.end || x.s.start)) / (3 * 3600000) : 0; if (q <= .04 || q > 1.01) return null; const h = sessHeat(x.s.ex); for (const k in h) h[k] *= Math.min(1, q); return h; }
 function marbleSVG(ri, o = {}) {
+  const heat = o.heat || {}, H = k => heat[k] || 0;
   ri = clamp(ri, 0, RANKS.length - 1);
   const r = RANKS[ri], [m, hi, lo] = r.c, id = 'm' + (++MID), mood = o.mood || '', n = (o.veins || []).length;
   const dm = clamp((ri + (o.pct == null ? .5 : o.pct)) / RANKS.length, 0, 1), mu = o.mu || { a: dm, c: dm, l: dm }, P = POSES[o.pose] || POSES[ri >= 5 && mood !== 'grumpy' && mood !== 'sleepy' && mood !== 'tired' ? 'flex' : 'idle'], flex = P === POSES.flex, live = o.live && !calm();
@@ -1998,11 +2009,12 @@ function marbleSVG(ri, o = {}) {
   const aw = 7.5 + mu.a * 17, lw = 8 + mu.l * 25, gear = flex ? 'db1' : P.g || '';
   const bell = `<path d="M-15 0H15" stroke="${INK}" stroke-width="8"/><path d="M-15 0H15" stroke="#C3CDD6" stroke-width="4"/>${[-17, 17].map(v => `<rect x="${v - 5}" y="-16" width="10" height="32" rx="4" fill="${ri >= 7 ? G1 : '#4A515B'}" stroke="${INK}" stroke-width="2.5"/>`).join('')}`;
   const grip = `${P.up ? '<path d="M0 0V-260" stroke="#C9D2CE" stroke-width="2.4"/>' : ''}<rect x="-19" y="-4.5" width="38" height="9" rx="4.5" fill="#F0B445" stroke="${INK}" stroke-width="2"/>`;
+  const armGlow = (s, X, at) => { const u = k => `M${X(62)} 138L${X(at(P.e, k)[0])} ${at(P.e, k)[1]}`, a = u(0), b = u(1), h = Math.max(H('Bizeps'), H('Trizeps')); return glowPath(a, h, aw * .95, ri, live ? move('d', a, b) : '') + glowPath(`M${X(60)} 136L${X(64)} 140`, H('Schultern'), aw + 6, ri); };
   const arm = s => {
     const X = v => (100 + s * v).toFixed(1), at = (a, k) => a[Math.min(k, a.length - 1)], pth = k => `M${X(62)} 138L${X(at(P.e, k)[0])} ${at(P.e, k)[1]}L${X(at(P.f, k)[0])} ${at(P.f, k)[1]}`, d = pth(0), d1 = pth(1), an = live ? move('d', d, d1) : '';
     const e = at(P.e, 0), f = at(P.f, 0), f1 = at(P.f, 1), e1 = at(P.e, 1), bx = k => X((62 + k[0]) / 2 + 2), by = k => (138 + k[1]) / 2 - mu.a * (flex ? 9 : 2), bump = `<ellipse cx="${bx(e)}" cy="${by(e).toFixed(1)}" rx="${(aw * .62 + 1).toFixed(1)}" ry="${(aw * (flex ? .95 : .72) + 1).toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.2">${live ? move('cx', bx(e), bx(e1)) + move('cy', by(e).toFixed(1), by(e1).toFixed(1)) : ''}</ellipse><path d="M${(+bx(e) - 5).toFixed(1)} ${(by(e) - aw * .3).toFixed(1)}q5-4 10 0" fill="none" stroke="${hi}" stroke-width="2.6" stroke-linecap="round" opacity="${live && P.e.length > 1 ? 0 : .8}"/>`;
     const tool = gear === 'db' || (gear === 'db1' && s > 0) ? bell : gear === 'grip' ? grip : '', p0 = X(f[0]) + ' ' + f[1], p1 = X(f1[0]) + ' ' + f1[1], fr = 10.5 + mu.a * 3;
-    return `<path d="${d}" fill="none" stroke="${lo}" stroke-width="${(aw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${d}" fill="none" stroke="${m}" stroke-width="${aw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${bump}<g transform="translate(${p0})">${live && P.f.length > 1 ? shift(p0, p1) : ''}${tool}<circle r="${fr.toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.5">${live && P.z ? move('r', fr.toFixed(1), (fr * P.z).toFixed(1)) : ''}</circle><path d="M-4-4q4-3 8 0" fill="none" stroke="${hi}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/></g>`;
+    return `<path d="${d}" fill="none" stroke="${lo}" stroke-width="${(aw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${d}" fill="none" stroke="${m}" stroke-width="${aw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${bump}${armGlow(s, X, at)}<g transform="translate(${p0})">${live && P.f.length > 1 ? shift(p0, p1) : ''}${tool}<circle r="${fr.toFixed(1)}" fill="${m}" stroke="${lo}" stroke-width="2.5">${live && P.z ? move('r', fr.toFixed(1), (fr * P.z).toFixed(1)) : ''}</circle><path d="M-4-4q4-3 8 0" fill="none" stroke="${hi}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/></g>`;
   };
   const dy = P.dy || 0;
   const leg = s => {
@@ -2010,7 +2022,7 @@ function marbleSVG(ri, o = {}) {
     const b = P.leg === 'squat' ? `M${X(30)} ${178 + dy}L${X(42)} 204L${X(28)} 218` : P.leg === 'kick' && act ? `M${X(27)} 178L${X(42)} 192L${X(62)} 204` : P.leg === 'heel' && act ? `M${X(27)} 178L${X(30)} 198L${X(36)} 196` : a;
     const f0 = X(29) + ' 220', f1 = P.leg === 'kick' && act ? X(66) + ' 202' : P.leg === 'heel' && act ? X(39) + ' 197' : f0, an = live ? move('d', a, b) : '';
     const foot = `<g transform="translate(${f0})">${live && f1 !== f0 ? shift(f0, f1) : ''}<ellipse rx="19" ry="10" fill="${m}" stroke="${lo}" stroke-width="3"/><path d="M-10-3q9-6 19 0" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" opacity=".7"/>${gearLeg(P, act)}</g>`;
-    return `<g class="lg"><path d="${a}" fill="none" stroke="${lo}" stroke-width="${(lw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${a}" fill="none" stroke="${m}" stroke-width="${lw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${foot}</g>`;
+    return `<g class="lg"><path d="${a}" fill="none" stroke="${lo}" stroke-width="${(lw + 5).toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path><path d="${a}" fill="none" stroke="${m}" stroke-width="${lw.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round">${an}</path>${(() => { const cut = (q, i) => { const v = q.slice(1).split('L'); return 'M' + v[i] + 'L' + v[i + 1]; }, seg = (i, h) => glowPath(cut(a, i), h, lw * .85, ri, live ? move('d', cut(a, i), cut(b, i)) : ''); return seg(0, Math.max(H('Beine vorn'), H('Beine hinten'))) + seg(1, H('Waden')); })()}${foot}</g>`;
   };
   const crown = `<g transform="translate(14 -11) scale(.86)"><path d="M62 50L56 14L78 32L100 4L122 32L144 14L138 50Q100 36 62 50Z" fill="${G1}" stroke="${G2}" stroke-width="3" stroke-linejoin="round"/>${[[56, 14, '#8FE0E8'], [100, 5, '#E0483E'], [144, 14, '#8FE0E8']].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="5.5" fill="${p[2]}" stroke="${G2}" stroke-width="2"/>`).join('')}</g>`;
   const extra = mood === 'sleepy' ? `<g fill="none" stroke="#9FB4C8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" class="zzz"><path d="M164 40h11l-11 12h11"/><path d="M182 18h14l-14 15h14"/></g>` : mood === 'proud' ? spark4(22, 46, 1.2, '#FFE28A') + spark4(176, 34, 1, '#FFE28A') + spark4(10, 72, .7, '#FFE28A') : '';
@@ -2029,7 +2041,7 @@ function marbleSVG(ri, o = {}) {
   <g class="legs">${leg(-1)}${leg(1)}</g><g>${an}
   ${ri === 6 ? '<circle cx="100" cy="118" r="80" fill="#FF5A1E" opacity=".2"/>' : ''}${[-1, 1].map(s => `<ellipse cx="${(100 + s * (side - 2)).toFixed(1)}" cy="106" rx="8" ry="12" fill="${m}" stroke="${lo}" stroke-width="3"/>`).join('')}
   <g ${ball}><circle cx="100" cy="112" r="62" fill="url(#${id}g)"/><g clip-path="url(#${id}c)">${SURF[ri](m, hi, lo)}<circle cx="100" cy="112" r="62" fill="url(#${id}s)"/></g><circle cx="100" cy="112" r="62" fill="none" stroke="${ri === 3 ? '#CFF1F8' : ri === 9 ? '#6FB4DC' : lo}" stroke-width="3"/></g>
-  <path d="M43 150C39 140 37 130 38 120" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>${chest}
+  <path d="M43 150C39 140 37 130 38 120" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>${[-1, 1].map(s => glowPath(`M${100 + s * 8} 156Q${100 + s * 17} 162 ${100 + s * 26} 154`, H('Brust'), 15, ri) + glowPath(`M${(100 + s * 57 * sx).toFixed(1)} 112Q${(100 + s * 55 * sx).toFixed(1)} 134 ${(100 + s * 41 * sx).toFixed(1)} 154`, H('Rücken'), 13, ri)).join('')}${glowPath('M100 164V174', H('Core'), 16, ri)}${chest}
   ${meFace(ri, mood, lo, o.bags)}${meHair(ri)}${ri === 9 || o.deco === 'crown' ? crown : ''}${scr}${dust}${arm(-1)}${arm(1)}${o.blanket ? '<path d="M30 150Q64 138 100 144T170 150L156 214Q100 246 44 214Z" fill="#7E3A4E" stroke="#4C2130" stroke-width="3" stroke-linejoin="round"/><path d="M36 172Q100 158 164 172M41 194Q100 182 159 194" fill="none" stroke="#D9A0AE" stroke-width="4"/>' : ''}${glow}${extra}${deco}${o.fresh && !extra ? spark4(26, 52, .9, '#BFEFFF') + spark4(172, 44, .8, '#BFEFFF') : ''}${o.sweat ? [[50, 78, 1], [152, 84, .9], [40, 118, .8], [160, 122, .85], [64, 60, .7]].slice(0, o.sweat > 1 ? 5 : 2).map((q, i) => `<g transform="translate(${q[0]} ${q[1]}) scale(${q[2]})"><path d="M0-9Q7 1 0 7Q-7 1 0-9Z" fill="#8FD0FF" stroke="#2F6B94" stroke-width="1.8">${calm() ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;0 16" dur="2.2s" begin="-${i * .5}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" dur="2.2s" begin="-${i * .5}s" repeatCount="indefinite"/>`}</path></g>`).join('') : ''}</g></svg>`;
 }
 const gearLeg = (P, act) => P.leg === 'kick' && act || P.leg === 'heel' && act ? `<path d="M-9-11H9" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M-9-11H9" stroke="#F0B445" stroke-width="5.4" stroke-linecap="round"/>` : '';
@@ -2073,7 +2085,9 @@ const Ring = {
   },
   // steps compared with what is usual at this time of day. In the morning yesterday counts.
   move() {
-    const h = new Date().getHours(), late = h >= 12, d = this.day(late ? Date.now() : Date.now() - DAYMS), v = this.pts('steps', 21).filter(p => p[1] >= 300 && dayKey(p[0]) !== dayKey(Date.now())).map(p => p[1]);
+    // only as far as the ring has really delivered: old data must not make him lazy
+    const at = this.d && this.d.sync ? this.d.sync * 1000 : 0, now = Date.now(); if (!at || dayKey(at) !== dayKey(now) || now - at > 4 * 3600000) return '';
+    const h = new Date(at).getHours(), late = h >= 12, d = this.day(late ? now : now - DAYMS), v = this.pts('steps', 21).filter(p => p[1] >= 300 && dayKey(p[0]) !== dayKey(now)).map(p => p[1]);
     if (!d || d.steps == null || v.length < 5) return ''; const q = d.steps / (median(v) * (late ? clamp((h - 7) / 14, .3, 1) : 1)); return q < .6 ? 'lazy' : q > 1.25 ? 'brisk' : '';
   },
   run(s) {
@@ -2118,11 +2132,11 @@ function hrChart(s, R) {
   return chartWrap(`<svg class="chart" data-chart="${id}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Puls während der Einheit">${g}<line class="cur" y1="${P.t}" y2="${H - P.b}" stroke="var(--mu)" opacity="0"/><path d="${path}" fill="none" stroke="var(--tx)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${marks}<text x="${P.l}" y="${H - 5}">${fmtTime(a)}</text><text x="${Wd - P.r}" y="${H - 5}" text-anchor="end">${fmtTime(b)}</text></svg>`, id, hover, R.sets.length ? 'Jeder Punkt ist ein fertiger Satz. Tippe auf die Kurve.' : 'Tippe auf die Kurve für einzelne Werte.');
 }
 function ringSession(s) {
-  if (!Ring.on()) return ''; const R = Ring.run(s);
-  if (!R) return Date.now() - s.start < 3 * DAYMS ? `<div style="margin-top:20px"><p><b>Puls</b></p><p class="mu sm">${Date.now() - (s.end || s.start) < 3 * 3600000 ? 'Die Pulskurve kommt, sobald GitHub die Ringdaten geholt hat. Das dauert eine halbe Stunde oder etwas länger.' : 'Für diese Einheit gibt es keine Pulskurve. Dafür muss das Workout in der Ultrahuman App laufen.'}</p></div>` : '';
+  if (!Ring.on()) return ''; const R = Ring.run(s), sy = (Ring.d.sync || 0) * 1000, part = sy && s.end && sy < s.end - 60000 ? 'Der Ring hat erst Daten bis ' + fmtTime(sy) + ' Uhr geliefert. Öffne kurz die Ultrahuman App, dann kommt der Rest beim nächsten Abruf.' : '';
+  if (!R) return Date.now() - s.start < 3 * DAYMS ? `<div style="margin-top:20px"><p><b>Puls</b></p><p class="mu sm">${part ? part : Date.now() - (s.end || s.start) < 3 * 3600000 ? 'Die Pulskurve kommt, sobald GitHub die Ringdaten geholt hat. Das dauert eine halbe Stunde oder etwas länger.' : 'Für diese Einheit gibt es keine Pulskurve. Dafür muss das Workout in der Ultrahuman App laufen.'}</p></div>` : '';
   const A = analyze(), vol = q => (sessInfo(q.id) || { vol: 0 }).vol, old = A.list.filter(q => q.day === s.day && q.start < s.start && !q.quick === !s.quick).reverse().map(q => [q, Ring.run(q)]).find(q => q[1]);
   let cmp = ''; if (old) { const d = Math.round(R.avg) - Math.round(old[1].avg), v0 = vol(old[0]), dv = v0 ? Math.round((vol(s) / v0 - 1) * 100) : 0; cmp = `<p class="mu sm" style="margin-top:8px">${d ? 'Im Schnitt ' + Math.abs(d) + (Math.abs(d) === 1 ? ' Schlag ' : ' Schläge ') + (d < 0 ? 'weniger' : 'mehr') : 'Gleicher Schnitt wie'}${d ? ' als' : ''} am ${fmtDate(old[0].start)}${dv ? ', bei ' + Math.abs(dv) + ' % ' + (dv > 0 ? 'mehr' : 'weniger') + ' bewegtem Gewicht' : ''}.</p>`; }
-  return `<div style="margin-top:20px"><p><b>Puls</b> <span class="mu">im Schnitt ${fmt(R.avg, 0)}, höchstens ${fmt(R.max, 0)}</span></p>${hrChart(s, R)}${R.drop != null ? `<p class="mu sm" style="margin-top:8px">Eine Minute nach dem Satz war dein Puls im Schnitt ${fmt(Math.max(0, R.drop), 0)} Schläge niedriger.</p>` : ''}${cmp}</div>`;
+  return `<div style="margin-top:20px"><p><b>Puls</b> <span class="mu">im Schnitt ${fmt(R.avg, 0)}, höchstens ${fmt(R.max, 0)}</span></p>${hrChart(s, R)}${part ? `<p class="c-amber sm" style="margin-top:8px">${part}</p>` : ''}${R.drop != null ? `<p class="mu sm" style="margin-top:8px">Eine Minute nach dem Satz war dein Puls im Schnitt ${fmt(Math.max(0, R.drop), 0)} Schläge niedriger.</p>` : ''}${cmp}</div>`;
 }
 function ringTrends() {
   if (!Ring.on()) return ''; const c = 'var(--day)', sl = Ring.pts('sl', 14), hrv = Ring.pts('hrv'), rhr = Ring.pts('rhr'), vo = Ring.pts('vo2', 180), h = v => fmt(v, 0);
@@ -2200,7 +2214,7 @@ function lifeState(A, now = Date.now()) {
 // Options for drawing him as he is right now.
 function meOpts(A, more = {}) {
   const L = A.life, r = (A.rank.i + A.rank.pct) / RANKS.length, m = g => clamp((.08 + .45 * r + .9 * L.gain[g]) * (.7 + .3 * Math.min(1, L.str[g] * 1.25)), .04, 1);
-  return { veins: A.marble.veins, scratch: A.scratch, mu: { a: (m('push') + m('pull')) / 2, c: m('push'), l: m('legs') }, fat: L.fat, dust: L.dusty ? Math.min(3, L.idle - 4) : 0, mood: meMood(A), bags: Ring.state() === 'low', fresh: Ring.state() === 'high', sweat: Ring.sweat(A), pose: L.sore.arms ? 'sore' : '', wob: L.sore.legs, ...more };
+  return { veins: A.marble.veins, scratch: A.scratch, mu: { a: (m('push') + m('pull')) / 2, c: m('push'), l: m('legs') }, fat: L.fat, dust: L.dusty ? Math.min(3, L.idle - 4) : 0, mood: meMood(A), bags: Ring.state() === 'low', fresh: Ring.state() === 'high', sweat: Ring.sweat(A), heat: coolHeat(A), pose: L.sore.arms ? 'sore' : '', wob: L.sore.legs, ...more };
 }
 function meMood(A) {
   const L = A.life, x = L.lastSess; if (!x || L.paused) return '';
@@ -2284,10 +2298,10 @@ function updateArena() {
   const el = $('#arena'), d = S.draft; if (!el || !d) return;
   const A = analyze(), b = bossNow(A), dmg = draftDamage(A), n = active(FX.cur), resting = !!Timer.mode && Timer.mode !== 'plank', left = b ? Math.max(0, b.left - dmg) : 0;
   const done = FX.cur >= FX.cards.length, pose = done ? 'flex' : n && !resting ? poseFor(d.ex[n.i].id) : 'idle', mood = done || (b && !left) ? 'proud' : '', bm = b ? !left ? 'beat' : left < b.hp / 2 ? 'hurt' : '' : '';
-  const key = [pose, mood, A.rank.i].join(), bk = b ? b.id + bm : 'none';
+  const heat = sessHeat(d.ex), key = [pose, mood, A.rank.i, JSON.stringify(heat)].join(), bk = b ? b.id + bm : 'none';
   if (!S.settings.arenaOff) {
     const m = el.querySelector('.am'), o = el.querySelector('.ab');
-    if (m.dataset.k !== key) { m.dataset.k = key; m.innerHTML = marbleSVG(A.rank.i, meOpts(A, { pose, live: !['idle', 'flex'].includes(pose), mood, dust: 0, wob: 0, scratch: 0 })); }
+    if (m.dataset.k !== key) { m.dataset.k = key; m.innerHTML = marbleSVG(A.rank.i, meOpts(A, { pose, live: !['idle', 'flex'].includes(pose), mood, heat, dust: 0, wob: 0, scratch: 0 })); }
     if (o.dataset.k !== bk) { o.dataset.k = bk; o.innerHTML = b ? bossSVG(b.id, 'on', bm) : ''; }
     if (Arena.dmg >= 0 && dmg > Arena.dmg && b && !calm()) {
       const h = document.createElement('i'); h.textContent = '−' + fmt(dmg - Arena.dmg, 0); el.querySelector('.hits').appendChild(h); setTimeout(() => h.remove(), 1500);
@@ -2558,12 +2572,23 @@ function planSwapSheet(day, id) {
 }
 
 /* ===================== History ===================== */
+let YEAR = 0;
+// the whole year on one strip: a column per week, a cell per day
 function heatmap() {
-  const A = analyze(), cnt = {}, run = {};
+  const A = analyze(), cnt = {}, run = {}, now = new Date(), cy = now.getFullYear(), y = YEAR || cy, today = dayKey(Date.now());
   A.list.forEach(s => { cnt[dayKey(s.start)] = s.day; }); S.cardio.forEach(c => { run[dayKey(c.t)] = 1; });
-  const end = startOfDay(Date.now()), start = weekStart(end - 23 * 7 * DAYMS); let cells = '';
-  for (let t = start + 3 * 3600000; t <= end + 6 * 3600000; t += DAYMS) { const k = dayKey(t); cells += `<i title="${fmtDate(t)}" style="${cnt[k] ? `background:var(--${dayMeta(cnt[k]).col})` : run[k] ? 'background:var(--amber)' : ''}"></i>`; }
-  return `<div class="heat" role="img" aria-label="Trainingstage der letzten 24 Wochen">${cells}</div><div class="legend">${[['dc', 'Push'], ['db', 'Pull'], ['da', 'Legs'], ['dd', 'Bonus'], ...(Object.keys(run).some(k => fromKey(k) >= start) ? [['amber', 'Laufband']] : [])].map(([c, l]) => `<span><span class="swatch bg-${c}" style="width:10px;height:10px;margin-right:6px"></span>${l}</span>`).join('')}</div>`;
+  const keys = Object.keys(cnt).concat(Object.keys(run)), first = keys.length ? Math.min(cy, ...keys.map(k => +k.slice(0, 4))) : cy;
+  const j1 = new Date(y, 0, 1), off = (j1.getDay() + 6) % 7, days = Math.round((new Date(y + 1, 0, 1, 12) - new Date(y, 0, 1, 12)) / DAYMS), cols = Math.ceil((off + days) / 7), st = 350 / cols, c = st - 1.4; let cells = '', labs = '', n = 0;
+  for (let i = 0; i < days; i++) {
+    const d = new Date(y, 0, 1 + i, 12), k = dayKey(d.getTime()), x = Math.floor((off + i) / 7) * st, yy = (off + i) % 7 * st; if (cnt[k]) n++;
+    cells += `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${c.toFixed(1)}" height="${c.toFixed(1)}" rx="1.4" fill="${cnt[k] ? `var(--${dayMeta(cnt[k]).col})` : run[k] ? 'var(--amber)' : k > today ? 'var(--s1)' : 'var(--s2)'}"${k === today ? ' stroke="var(--tx)" stroke-width="1.2"' : ''}/>`;
+    if (d.getDate() === 1) labs += `<text x="${x.toFixed(1)}" y="${(st * 7 + 12).toFixed(1)}">${'JFMAMJJASOND'[d.getMonth()]}</text>`;
+  }
+  const left = Math.round((new Date(y, 11, 31, 12) - new Date(cy, now.getMonth(), now.getDate(), 12)) / DAYMS);
+  return `<div class="row between"><h2>${y}</h2><span class="mu sm">${n} ${n === 1 ? 'Trainingstag' : 'Trainingstage'}${y === cy ? left ? ', noch ' + left + (left === 1 ? ' Tag' : ' Tage') : ', letzter Tag' : ''}</span></div>
+  <svg class="chart" viewBox="-1 -1 352 ${(st * 7 + 17).toFixed(0)}" style="margin-top:10px" role="img" aria-label="${n} Trainingstage im Jahr ${y}">${cells}${labs}</svg>
+  <div class="legend">${[['dc', 'Push'], ['db', 'Pull'], ['da', 'Legs'], ['dd', 'Bonus'], ...(Object.keys(run).some(k => k.startsWith(y)) ? [['amber', 'Laufband']] : [])].map(([k, l]) => `<span><span class="swatch bg-${k}" style="width:10px;height:10px;margin-right:6px"></span>${l}</span>`).join('')}</div>
+  ${first < cy ? `<div class="chips" style="margin-top:12px">${Array.from({ length: cy - first + 1 }, (_, i) => first + i).map(q => `<button class="chip ${q === y ? 'on' : ''}" data-act="year" data-y="${q}">${q}</button>`).join('')}</div>` : ''}`;
 }
 function vHist() {
   const A = analyze(); let body = '';
@@ -2993,7 +3018,7 @@ function settingsView() {
     <button class="btn pri wide" style="margin-top:12px" data-act="syncNow">Jetzt synchronisieren</button><p class="mu sm" id="syncInfo" style="margin-top:10px">${st.lastSync ? 'Zuletzt ' + relDay(st.lastSync) + ' um ' + fmtTime(st.lastSync) + '.' : 'Noch nie synchronisiert.'}${st.lastCopy ? ' Kopie für Claude: ' + relDay(st.lastCopy) + '.' : ''}</p>
     <div class="list">${tog('autoSync', 'Automatisch hochladen')}${tog('driveCopy', 'Kopie für Claude anlegen')}</div>
     <button class="btn wide" style="margin-top:10px" data-act="archList">Alte Daten im Drive suchen</button>${S.archive ? `<p class="mu sm" style="margin-top:10px">${Object.keys(S.archive.best || {}).length} alte Bestwerte geladen.</p><button class="link" data-act="archClear">Alte Bestwerte entfernen</button>` : ''}`)}
-  ${fold('ring', 'Ring', st.ring === false ? 'aus' : Ring.d ? relDay(Ring.d.updated) + ', ' + fmtTime(Ring.d.updated) : 'keine Daten', `<p class="mu sm">GitHub holt deine Werte tagsüber etwa alle 30 Minuten bei Ultrahuman ab, manchmal verspätet.${Ring.d ? ' Zuletzt ' + relDay(Ring.d.updated) + ' um ' + fmtTime(Ring.d.updated) + '.' : ''}${Ring.err ? ' ' + Ring.err : ''}</p><button class="btn wide" style="margin-top:12px" data-act="ringLoad">Jetzt neu laden</button><div class="list" style="margin-top:8px">${tog('ring', 'Ringdaten verwenden')}${tog('ringBtn', 'Knopf "Ring starten" im Training')}</div><p class="mu sm" style="margin-top:10px">Der Knopf braucht einen Kurzbefehl auf deinem iPhone mit dem Namen "Ring starten" und der Aktion "App öffnen", dort Ultrahuman wählen.</p>`)}
+  ${fold('ring', 'Ring', st.ring === false ? 'aus' : Ring.d ? relDay(Ring.d.updated) + ', ' + fmtTime(Ring.d.updated) : 'keine Daten', `<p class="mu sm">GitHub holt deine Werte tagsüber etwa alle 30 Minuten bei Ultrahuman ab, manchmal verspätet.${Ring.d ? ' Zuletzt ' + relDay(Ring.d.updated) + ' um ' + fmtTime(Ring.d.updated) + '.' : ''}${Ring.d && Ring.d.sync ? ' Der Ring hat Daten bis ' + relDay(Ring.d.sync * 1000) + ', ' + fmtTime(Ring.d.sync * 1000) + ' Uhr geliefert.' : ''}${Ring.err ? ' ' + Ring.err : ''}</p><button class="btn wide" style="margin-top:12px" data-act="ringLoad">Jetzt neu laden</button><div class="list" style="margin-top:8px">${tog('ring', 'Ringdaten verwenden')}${tog('ringBtn', 'Knopf "Ring starten" im Training')}</div><p class="mu sm" style="margin-top:10px">Der Knopf braucht einen Kurzbefehl auf deinem iPhone mit dem Namen "Ring starten" und der Aktion "App öffnen", dort Ultrahuman wählen.</p>`)}
   ${fold('cal', 'Termine', '', `<p class="mu sm">Erstellt einen wiederkehrenden Termin mit Erinnerung 30 Minuten vorher.</p><div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip ${(st.calDays || []).includes(d) ? 'on' : ''}" data-act="calDay" data-d="${d}">${WD[d]}</button>`).join('')}</div><div class="row" style="margin-top:12px"><input class="f" type="time" data-set="calTime" value="${esc(st.calTime)}" style="max-width:130px" aria-label="Uhrzeit"><button class="btn grow" data-act="exportIcs">Kalenderdatei laden</button></div>`)}
   ${fold('data', 'Daten', S.sessions.length + ' Einheiten', `<div class="grid2"><button class="btn" data-act="exportJson">Backup sichern</button><button class="btn" data-act="importJson">Backup laden</button><button class="btn" data-act="csvTraining">CSV Training</button><button class="btn" data-act="csvBody">CSV Körper</button></div><button class="btn wide" style="margin-top:10px" data-act="importCsv">CSV importieren</button>
     <p class="lb" style="margin-top:22px">Sicherungen auf diesem Gerät</p><div id="snaps" class="mu sm">Lädt …</div>${S.photos.length ? `<button class="btn wide" style="margin-top:14px" data-act="oldPhotos">Alte Fotos ansehen (${S.photos.length})</button>` : ''}<button class="btn danger wide" style="margin-top:20px" data-act="askReset">Alle Daten löschen</button>`)}
@@ -3598,6 +3623,7 @@ function planReset() {
   S.days = defaultDays(); S.planV = PLAN_VERSION; save(); closeSheet(); if ($('#over').classList.contains('show')) settingsView(); render(); toast('Neuer Plan ist aktiv');
 }
 Object.assign(ACT, {
+  year: el => { YEAR = +el.dataset.y; render(); },
   ringStart: () => { if (S.draft) S.draft.ringed = 1; save(); flush(); const b = $('#ringBtn'); if (b) b.remove(); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Ring starten'); },
   ringLoad: async () => { await Ring.load(true); settingsView(); render(); toast(Ring.err || 'Ringdaten geladen'); },
   sameSet: () => sameSet(), voice: () => Voice.start(),

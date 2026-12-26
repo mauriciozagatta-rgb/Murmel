@@ -21,12 +21,13 @@ export function compact(json) {
   const end = () => { if (c.length > 100 && c[c.length - 1].timestamp - c[0].timestamp >= 600) runs.push(c); c = []; };
   for (const x of v) { if (c.length && x.timestamp - c[c.length - 1].timestamp > 90) end(); c.push(x); }
   end();
-  return { d, runs: runs.map(r => {
+  return { last: v.length ? v[v.length - 1].timestamp : 0, d, runs: runs.map(r => {
     const s0 = r[0].timestamp, b = []; for (const x of r) (b[Math.floor((x.timestamp - s0) / STEP)] ||= []).push(x.value);
     return { s: s0, hr: Array.from(b, q => q ? Math.round(med(q)) : 0) };
   }) };
 }
 export function merge(old, key, c) {
+  if (c.last > (old.sync || 0)) old.sync = c.last; // letzter Puls: so weit hat der Ring synchronisiert
   if (Object.keys(c.d).length) old.days[key] = { ...old.days[key], ...c.d };
   for (const r of c.runs) { const e = r.s + r.hr.length * STEP; old.runs = old.runs.filter(q => q.s >= e || q.s + q.hr.length * STEP <= r.s); old.runs.push(r); }
   old.runs.sort((a, b) => a.s - b.s);
