@@ -304,7 +304,7 @@ details.fold>div{padding-bottom:22px}
 'use strict';
 
 /* ===================== Utilities ===================== */
-const VERSION = '9.2';
+const VERSION = '9.3';
 const PLAN_VERSION = 11;
 // Everything logged up to this moment counts as test phase (weights tried out after the break). It stays in the history but is ignored by the suggestions.
 const TEST_END = new Date(2026, 11, 19, 23, 59, 59).getTime();
@@ -447,7 +447,7 @@ function defaultState() {
       name: 'Mauricio', goalW: 85, goalDate: '2027-04-30', model: 'claude-opus-5-6', driveCopy: true, lastCopy: 0, weeklyTarget: 3, cardioTarget: 2,
       sound: true, haptics: true, driveClientId: '', autoSync: true, lastSync: 0,
       dbW: DB_DEFAULT.slice(), cableStep: 2.5, cableMax: 100, proteinTarget: 150,
-      calDays: [1, 3, 5], calTime: '18:30', lastDriveBackup: '', testUntil: TEST_END,
+      calDays: [1, 3, 5], calTime: '18:30', ring: true, ringBtn: true, lastDriveBackup: '', testUntil: TEST_END,
     },
     exercises: defaultExercises(),
     days: defaultDays(),
@@ -1953,7 +1953,7 @@ const SURF = [
   // diamond: brilliant cut
   () => { const p = Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5; return [100 + Math.cos(a) * 64, 112 + Math.sin(a) * 64]; }), q = Array.from({ length: 10 }, (_, i) => { const a = (i + .5) * Math.PI / 5; return [100 + Math.cos(a) * 38, 112 + Math.sin(a) * 38]; }); const c = ['#FFFFFF', '#BFEFFF', '#8AD4F5', '#DDF7FF', '#A7C8FF', '#F3E6FF', '#7CC4EC', '#CDEFFF', '#E8FBFF', '#9ADCF7']; const f = v => v.map(n => n.toFixed(1)).join(' '); return p.map((a, i) => { const b = p[(i + 1) % 10], x = q[i], z = q[(i + 9) % 10]; return `<path d="M${f(a)}L${f(b)}L${f(x)}Z" fill="${c[i]}"/><path d="M${f(a)}L${f(x)}L${f(z)}Z" fill="${c[(i * 3 + 4) % 10]}"/>`; }).join('') + `<path d="M${q.map(f).join('L')}Z" fill="#E3F8FF"/><path d="${q.map((a, i) => 'M' + f(a) + 'L' + f(q[(i + 3) % 10])).join('')}" stroke="#7FBFE4" stroke-width="1.2" fill="none" opacity=".6"/><path d="${p.map((a, i) => 'M' + f(a) + 'L' + f(q[i]) + 'M' + f(a) + 'L' + f(q[(i + 9) % 10])).join('')}" stroke="#fff" stroke-width="1.6"/>`; },
 ];
-function meFace(ri, mood, lo) {
+function meFace(ri, mood, lo, bags) {
   const dark = ri === 6 || ri === 8, H = ME.hair, y = 97;
   const lidded = mood === 'grumpy' || mood === 'tired';
   const eyes = [-1, 1].map(s => { const x = 100 + s * 23; return mood === 'sleepy' ? `<path d="M${x - 9} ${y + 1}Q${x} ${y + 8} ${x + 9} ${y + 1}" fill="none" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="4" stroke-linecap="round"/>`
@@ -1965,7 +1965,7 @@ function meFace(ri, mood, lo) {
   const mouth = mood === 'proud' ? `<path d="M77 121Q100 128 123 121Q121 147 100 147T77 121Z" fill="#5A1420"/><path d="M79 122Q100 129 121 122L118 130Q100 135 82 130Z" fill="#fff"/><path d="M88 143Q100 134 112 143Q106 147 100 147T88 143Z" fill="#E0637A"/>`
     : mood === 'grumpy' ? `<path d="M86 133Q100 122 114 133" fill="none" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="5" stroke-linecap="round"/>` : mood === 'tired' ? `<path d="M89 129H111" stroke="${dark ? '#EDEAF6' : INK}" stroke-width="5" stroke-linecap="round"/>` : mood === 'sleepy' ? `<ellipse cx="100" cy="127" rx="6" ry="5" fill="#5A1420"/>` : `<path d="M83 123Q100 128 117 123Q114 141 100 141T83 123Z" fill="#5A1420"/><path d="M85 124Q100 129 115 124L113 129Q100 133 87 129Z" fill="#fff"/>`;
   return `${ri < 2 ? '<ellipse cx="61" cy="115" rx="8" ry="5" fill="#F0647A" opacity=".32"/><ellipse cx="139" cy="115" rx="8" ry="5" fill="#F0647A" opacity=".32"/>' : ''}
-  ${mouth}
+  ${mouth}${bags ? [-1, 1].map(s => `<path d="M${100 + s * 23 - 11} ${y + 11}Q${100 + s * 23} ${y + 21} ${100 + s * 23 + 11} ${y + 11}Q${100 + s * 23} ${y + 15} ${100 + s * 23 - 11} ${y + 11}Z" fill="#7A5BA6" stroke="#2C1B40" stroke-width="1.8" stroke-linejoin="round"/>`).join('') : ''}
   <path d="M94 109Q100 114 106 109" fill="none" stroke="${dark ? '#8E8CA3' : lo}" stroke-width="4" stroke-linecap="round"/><g fill="none" stroke="${dark ? '#8E8CA3' : 'none'}" stroke-width="8" stroke-linecap="round">${brow}</g><g fill="none" stroke="${H}" stroke-width="6" stroke-linecap="round">${brow}</g>${eyes}
   <g fill="#E8FFF2" fill-opacity=".13" stroke="${INK}" stroke-opacity=".7" stroke-width="4.4" stroke-linecap="round">${wire}</g><g fill="none" stroke="${ME.wire}" stroke-width="2.4" stroke-linecap="round">${wire}</g><path d="M66 ${y - 1}q2-7 8-9M112 ${y - 1}q2-7 8-9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/>`;
 }
@@ -2030,12 +2030,125 @@ function marbleSVG(ri, o = {}) {
   ${ri === 6 ? '<circle cx="100" cy="118" r="80" fill="#FF5A1E" opacity=".2"/>' : ''}${[-1, 1].map(s => `<ellipse cx="${(100 + s * (side - 2)).toFixed(1)}" cy="106" rx="8" ry="12" fill="${m}" stroke="${lo}" stroke-width="3"/>`).join('')}
   <g ${ball}><circle cx="100" cy="112" r="62" fill="url(#${id}g)"/><g clip-path="url(#${id}c)">${SURF[ri](m, hi, lo)}<circle cx="100" cy="112" r="62" fill="url(#${id}s)"/></g><circle cx="100" cy="112" r="62" fill="none" stroke="${ri === 3 ? '#CFF1F8' : ri === 9 ? '#6FB4DC' : lo}" stroke-width="3"/></g>
   <path d="M43 150C39 140 37 130 38 120" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>${chest}
-  ${meFace(ri, mood, lo)}${meHair(ri)}${ri === 9 || o.deco === 'crown' ? crown : ''}${scr}${dust}${arm(-1)}${arm(1)}${o.blanket ? '<path d="M30 150Q64 138 100 144T170 150L156 214Q100 246 44 214Z" fill="#7E3A4E" stroke="#4C2130" stroke-width="3" stroke-linejoin="round"/><path d="M36 172Q100 158 164 172M41 194Q100 182 159 194" fill="none" stroke="#D9A0AE" stroke-width="4"/>' : ''}${glow}${extra}${deco}</g></svg>`;
+  ${meFace(ri, mood, lo, o.bags)}${meHair(ri)}${ri === 9 || o.deco === 'crown' ? crown : ''}${scr}${dust}${arm(-1)}${arm(1)}${o.blanket ? '<path d="M30 150Q64 138 100 144T170 150L156 214Q100 246 44 214Z" fill="#7E3A4E" stroke="#4C2130" stroke-width="3" stroke-linejoin="round"/><path d="M36 172Q100 158 164 172M41 194Q100 182 159 194" fill="none" stroke="#D9A0AE" stroke-width="4"/>' : ''}${glow}${extra}${deco}${o.fresh && !extra ? spark4(26, 52, .9, '#BFEFFF') + spark4(172, 44, .8, '#BFEFFF') : ''}${o.sweat ? [[50, 78, 1], [152, 84, .9], [40, 118, .8], [160, 122, .85], [64, 60, .7]].slice(0, o.sweat > 1 ? 5 : 2).map((q, i) => `<g transform="translate(${q[0]} ${q[1]}) scale(${q[2]})"><path d="M0-9Q7 1 0 7Q-7 1 0-9Z" fill="#8FD0FF" stroke="#2F6B94" stroke-width="1.8">${calm() ? '' : `<animateTransform attributeName="transform" type="translate" values="0 0;0 16" dur="2.2s" begin="-${i * .5}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" dur="2.2s" begin="-${i * .5}s" repeatCount="indefinite"/>`}</path></g>`).join('') : ''}</g></svg>`;
 }
 const gearLeg = (P, act) => P.leg === 'kick' && act || P.leg === 'heel' && act ? `<path d="M-9-11H9" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M-9-11H9" stroke="#F0B445" stroke-width="5.4" stroke-linecap="round"/>` : '';
 // every session as a small bar in the colour of its day, gold tip for a record
 const sessBars = (veins, fresh) => veins.length ? `<div class="sbars" aria-hidden="true">${veins.slice(-30).map((v, k, a) => `<i${fresh && k === a.length - 1 ? ' class="new"' : ''} style="background:var(--${(DAYMETA[v.day] || { col: 'dd' }).col})">${v.pr ? '<b></b>' : ''}</i>`).join('')}</div>` : '';
 POSES.gsquat = { e: [[80, 150]], f: [[26, 150]], g: 'db1', dy: 17, leg: 'squat' };
+
+/* ===================== Ring: sleep, recovery and pulse from the Ultrahuman ring ===================== */
+// GitHub collects the data every half hour and puts it into the branch ring-data. It is only read here and never mixed into the training data.
+const RING_URL = 'https://raw.githubusercontent.com/mauriciozagatta-rgb/Murmel/ring-data/ring.json';
+const median = a => { const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+const Ring = {
+  d: null, err: '', at: 0,
+  on() { return S.settings.ring !== false && !!this.d; },
+  async init() { try { const r = await IDB.get('ring'); if (r) this.d = JSON.parse(r); } catch (e) { } if (this.on()) this.redraw(); this.load(); },
+  async load(force) {
+    if (S.settings.ring === false || (!force && Date.now() - this.at < 5 * 60000)) return; this.at = Date.now();
+    try {
+      const r = await fetch(RING_URL + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' });
+      if (r.status === 404) { this.err = 'Auf GitHub liegen noch keine Ringdaten.'; return; }
+      if (!r.ok) throw new Error(r.status);
+      const j = await r.json(); if (!j || !j.days || !Array.isArray(j.runs)) throw new Error('Format');
+      this.err = ''; const neu = !this.d || this.d.updated !== j.updated; this.d = j; if (neu) { IDB.set('ring', JSON.stringify(j)); this.redraw(); }
+    } catch (e) { this.err = 'Die Ringdaten sind gerade nicht erreichbar.'; }
+  },
+  redraw() { if ((VIEW === 'home' || VIEW === 'hist') && !['#sess', '#sheet', '#over'].some(q => $(q).classList.contains('show'))) { const y = window.scrollY; render(); window.scrollTo(0, y); } },
+  day(t = Date.now()) { return this.on() && this.d.days[dayKey(t)] || null; },
+  // [time, value] of one field, oldest first
+  pts(k, days = 60) { if (!this.on()) return []; const cut = dayKey(Date.now() - days * DAYMS); return Object.keys(this.d.days).sort().filter(q => q >= cut && this.d.days[q][k] != null).map(q => [fromKey(q), this.d.days[q][k], this.d.days[q]]); },
+  // what is normal for him: the middle of the last three weeks without today
+  base(k) { const t = dayKey(Date.now()), v = this.pts(k, 21).filter(p => dayKey(p[0]) !== t).map(p => p[1]); return v.length >= 7 ? median(v) : null; },
+  // how he got up today: low, high or nothing special
+  state() { const d = this.day(); if (!d || !d.sl) return ''; if (d.sl < 360 || d.sc < 70 || d.rec < 65) return 'low'; return d.sc >= 88 && d.rec >= 82 ? 'high' : ''; },
+  // values far away from his own normal
+  odd() {
+    const d = this.day(), out = []; if (!d) return out; const b = { hrv: this.base('hrv'), rhr: this.base('rhr'), temp: this.base('temp') };
+    if (b.hrv && d.hrv && d.hrv < b.hrv * .75) out.push('HRV ' + fmt(d.hrv, 0) + ' statt ' + fmt(b.hrv, 0));
+    if (b.rhr && d.rhr && d.rhr >= b.rhr + 5) out.push('Ruhepuls ' + fmt(d.rhr, 0) + ' statt ' + fmt(b.rhr, 0));
+    if (b.temp && d.temp && d.temp >= b.temp + .6) out.push('Hauttemperatur ' + fmt(d.temp - b.temp, 1) + ' Grad höher');
+    return out.length > 1 ? out : [];
+  },
+  // steps compared with what is usual at this time of day. In the morning yesterday counts.
+  move() {
+    const h = new Date().getHours(), late = h >= 12, d = this.day(late ? Date.now() : Date.now() - DAYMS), v = this.pts('steps', 21).filter(p => p[1] >= 300 && dayKey(p[0]) !== dayKey(Date.now())).map(p => p[1]);
+    if (!d || d.steps == null || v.length < 5) return ''; const q = d.steps / (median(v) * (late ? clamp((h - 7) / 14, .3, 1) : 1)); return q < .6 ? 'lazy' : q > 1.25 ? 'brisk' : '';
+  },
+  run(s) {
+    if (!this.on() || !s.end) return null; const st = this.d.step || 5; let best = null, ov = 480000;
+    for (const r of this.d.runs) { const a = r.s * 1000, o = Math.min(a + r.hr.length * st * 1000, s.end) - Math.max(a, s.start); if (o > ov) { ov = o; best = r; } }
+    if (!best) return null;
+    const p = best.hr.map((v, i) => [best.s * 1000 + i * st * 1000, v]).filter(q => q[1] > 0 && q[0] >= s.start - 60000 && q[0] <= s.end + 60000); if (p.length < 60) return null;
+    const v = p.map(q => q[1]), sets = s.ex.flatMap(e => (e.sets || []).filter(x => x.done && x.at).map((x, i) => ({ at: x.at, id: e.id, i }))).sort((a, b) => a.at - b.at);
+    // recovery: from the peak around the end of a set to one minute later, only where the break was long enough
+    const near = (t, w) => p.filter(q => Math.abs(q[0] - t) <= w).map(q => q[1]), drops = [];
+    sets.forEach((x, i) => {
+      const nx = sets[i + 1]; if (nx && nx.at - x.at < 100000) return;
+      const pk = p.filter(q => q[0] >= x.at - 30000 && q[0] <= x.at + 15000).reduce((a, q) => q[1] > a[1] ? q : a, [0, 0]); if (!pk[1]) return;
+      const l = near(pk[0] + 60000, 7500); if (l.length) drops.push(pk[1] - sum(l) / l.length);
+    });
+    return { p, sets, avg: sum(v) / v.length, max: Math.max(...v), drop: drops.length >= 3 ? sum(drops) / drops.length : null, n: drops.length };
+  },
+  // sweating: up to three hours after a session that was hard for him
+  sweat(A) {
+    const x = A.life.lastSess; if (!x || Date.now() - (x.s.end || x.s.start) > 3 * 3600000) return 0;
+    const r = this.run(x.s); if (r) { const o = A.sess.slice(-9, -1).map(q => this.run(q.s)).filter(Boolean).map(q => q.avg); return o.length >= 3 ? r.avg >= sum(o) / o.length ? 2 : 1 : r.max >= 130 ? 2 : 1; }
+    const e = x.s.ex.map(q => q.effort).filter(Boolean); return e.length && sum(e) / e.length > 2.4 ? 2 : 0;
+  },
+};
+const hm = m => Math.floor(m / 60) + ' h ' + pad(Math.round(m % 60)) + ' min';
+// the hint above the start button
+function ringTip() {
+  const o = Ring.odd(), st = Ring.state();
+  if (o.length) return `<div class="note" style="margin-top:18px"><b>Mehrere Werte liegen heute neben deinem Normalwert</b><p class="sm" style="margin-top:4px">${o.join(', ')}. Das kann an wenig Schlaf, Alkohol oder Stress liegen, manchmal steckt ein Infekt dahinter. Fühlst du dich krank, lass das Training heute aus.</p></div>`;
+  if (st === 'low') return `<div class="note" style="margin-top:18px"><b>Du bist heute nicht gut erholt</b><p class="sm" style="margin-top:4px">Halte die Gewichte vom letzten Mal, statt zu steigern. Oder mach überall einen Satz weniger.</p></div>`;
+  if (st === 'high') return '<p class="mu sm" style="margin-top:16px">Gut erholt. Wenn die Wiederholungen sauber sind, nimm heute die Steigerung mit.</p>';
+  return '';
+}
+function hrChart(s, R) {
+  const Wd = 350, H = 180, P = { l: 30, r: 8, t: 14, b: 22 }, a = R.p[0][0], b = R.p[R.p.length - 1][0], sm = R.p.map((q, i) => { const w = R.p.slice(Math.max(0, i - 1), i + 2); return [q[0], sum(w.map(x => x[1])) / w.length]; });
+  const y0 = Math.floor((Math.min(...sm.map(q => q[1])) - 4) / 20) * 20, y1 = Math.max(...sm.map(q => q[1])) + 6, X = t => P.l + (t - a) / (b - a) * (Wd - P.l - P.r), Y = v => H - P.b - (v - y0) / (y1 - y0) * (H - P.t - P.b);
+  let g = ''; for (let v = y0; v <= y1; v += 20) g += `<line x1="${P.l}" x2="${Wd - P.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${P.l - 7}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${v}</text>`;
+  const col = `var(--${dayMeta(s.day).col})`, at = t => sm.reduce((m, q) => Math.abs(q[0] - t) < Math.abs(m[0] - t) ? q : m);
+  const path = sm.map((q, i) => (i && q[0] - sm[i - 1][0] < 60000 ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('');
+  const marks = R.sets.filter(x => x.at >= a && x.at <= b).map(x => { const q = at(x.at); return `<circle cx="${X(x.at).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="3.6" fill="${col}" stroke="var(--s1)" stroke-width="1.5"/>`; }).join(''), id = 'c' + (++CID);
+  const hover = sm.map(q => { const x = R.sets.find(z => Math.abs(z.at - q[0]) < 12000); return { x: X(q[0]), t: fmtTime(q[0]) + ' Uhr: Puls ' + fmt(q[1], 0) + (x ? ', Satz ' + (x.i + 1) + ' ' + shortName((S.exercises[x.id] || { name: '' }).name) : '') }; });
+  return chartWrap(`<svg class="chart" data-chart="${id}" viewBox="0 0 ${Wd} ${H}" role="img" aria-label="Puls während der Einheit">${g}<line class="cur" y1="${P.t}" y2="${H - P.b}" stroke="var(--mu)" opacity="0"/><path d="${path}" fill="none" stroke="var(--tx)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${marks}<text x="${P.l}" y="${H - 5}">${fmtTime(a)}</text><text x="${Wd - P.r}" y="${H - 5}" text-anchor="end">${fmtTime(b)}</text></svg>`, id, hover, R.sets.length ? 'Jeder Punkt ist ein fertiger Satz. Tippe auf die Kurve.' : 'Tippe auf die Kurve für einzelne Werte.');
+}
+function ringSession(s) {
+  if (!Ring.on()) return ''; const R = Ring.run(s);
+  if (!R) return Date.now() - s.start < 3 * DAYMS ? `<div style="margin-top:20px"><p><b>Puls</b></p><p class="mu sm">${Date.now() - (s.end || s.start) < 3 * 3600000 ? 'Die Pulskurve kommt, sobald GitHub die Ringdaten geholt hat. Das dauert eine halbe Stunde oder etwas länger.' : 'Für diese Einheit gibt es keine Pulskurve. Dafür muss das Workout in der Ultrahuman App laufen.'}</p></div>` : '';
+  const A = analyze(), vol = q => (sessInfo(q.id) || { vol: 0 }).vol, old = A.list.filter(q => q.day === s.day && q.start < s.start && !q.quick === !s.quick).reverse().map(q => [q, Ring.run(q)]).find(q => q[1]);
+  let cmp = ''; if (old) { const d = Math.round(R.avg) - Math.round(old[1].avg), v0 = vol(old[0]), dv = v0 ? Math.round((vol(s) / v0 - 1) * 100) : 0; cmp = `<p class="mu sm" style="margin-top:8px">${d ? 'Im Schnitt ' + Math.abs(d) + (Math.abs(d) === 1 ? ' Schlag ' : ' Schläge ') + (d < 0 ? 'weniger' : 'mehr') : 'Gleicher Schnitt wie'}${d ? ' als' : ''} am ${fmtDate(old[0].start)}${dv ? ', bei ' + Math.abs(dv) + ' % ' + (dv > 0 ? 'mehr' : 'weniger') + ' bewegtem Gewicht' : ''}.</p>`; }
+  return `<div style="margin-top:20px"><p><b>Puls</b> <span class="mu">im Schnitt ${fmt(R.avg, 0)}, höchstens ${fmt(R.max, 0)}</span></p>${hrChart(s, R)}${R.drop != null ? `<p class="mu sm" style="margin-top:8px">Eine Minute nach dem Satz war dein Puls im Schnitt ${fmt(Math.max(0, R.drop), 0)} Schläge niedriger.</p>` : ''}${cmp}</div>`;
+}
+function ringTrends() {
+  if (!Ring.on()) return ''; const c = 'var(--day)', sl = Ring.pts('sl', 14), hrv = Ring.pts('hrv'), rhr = Ring.pts('rhr'), vo = Ring.pts('vo2', 180), h = v => fmt(v, 0);
+  const avg7 = p => p.map(q => { const w = p.filter(x => x[0] <= q[0] && x[0] > q[0] - 7 * DAYMS).map(x => x[1]); return [q[0], sum(w) / w.length, q[1]]; });
+  const rec = analyze().list.slice(-40).map(s => [s.start, Ring.run(s)]).filter(q => q[1] && q[1].drop != null).map(q => [q[0], Math.max(0, q[1].drop)]);
+  const line = (p, u) => lineChart([{ pts: p.map(q => [q[0], q[1]]), color: 'var(--mu2)', dots: true, only: true }, { pts: avg7(p), color: c, w: 2.5, hover: q => h(q[2]) + u + ', im 7-Tage-Schnitt ' + h(q[1]) }], { h: 150, idle: 'Punkte sind einzelne Nächte, die Linie ist der 7-Tage-Schnitt.' });
+  return `${sl.length ? `<div class="sec"><h2>Schlaf</h2><p class="mu sm">Stunden pro Nacht, im Schnitt ${hm(sum(sl.map(p => p[1])) / sl.length)}</p>${barChart(sl.map(p => ({ l: new Date(p[0]).getDate() + '.', v: p[1] / 60, c: p[2].sc < 70 ? 'var(--amber)' : c, t: fmtDate(p[0]) + ': ' + hm(p[1]) + ', Score ' + (p[2].sc ?? '?') + '. Tief ' + hm(p[2].deep || 0) + ', REM ' + hm(p[2].rem || 0) + ', wach ' + (p[2].awake || 0) + ' min' })), { idle: 'Tippe auf eine Nacht für Score und Phasen. Orange: Score unter 70.' })}</div>` : ''}
+    ${hrv.length > 1 ? `<div class="sec"><h2>HRV in der Nacht</h2><p class="mu sm">Höher heißt meist besser erholt</p>${line(hrv, ' ms')}</div>` : ''}
+    ${rhr.length > 1 ? `<div class="sec"><h2>Ruhepuls</h2><p class="mu sm">Niedriger heißt meist fitter oder besser erholt</p>${line(rhr, '')}</div>` : ''}
+    <div class="sec"><h2>Erholung in Satzpausen</h2>${rec.length > 1 ? `<p class="mu sm">Wie weit dein Puls eine Minute nach dem Satz fällt. Mehr ist besser.</p>${lineChart([{ pts: rec, color: c, w: 2.5, dots: true, hover: p => h(p[1]) + ' Schläge' }], { h: 140 })}` : '<p class="mu sm">Erscheint nach zwei Einheiten mit gestartetem Ring. Ab jetzt merkt sich Murmel, wann jeder Satz fertig war.</p>'}</div>
+    ${vo.length > 1 ? `<div class="sec"><h2>VO2 Max</h2><p class="mu sm">Geschätzte Ausdauer, gerade ${fmt(vo[vo.length - 1][1], 0)}</p>${lineChart([{ pts: vo, color: c, w: 2.5, hover: p => h(p[1]) }], { h: 130 })}</div>` : ''}`;
+}
+function ringSteps() {
+  const p = Ring.pts('steps', 70).filter(q => q[1] >= 300 && dayKey(q[0]) !== dayKey(Date.now())); if (p.length < 3) return ''; const wk = {}, B = analyze().body;
+  for (const q of p) (wk[weekKey(q[0] + 12 * 3600000)] ||= []).push(q[1]);
+  const w = k => { const a = fromKey(k), x = B.filter(b => b.t >= a && b.t < a + 7 * DAYMS).map(b => b.w); return x.length ? sum(x) / x.length : null; };
+  const bars = Object.keys(wk).sort().slice(-9).map(k => { const v = sum(wk[k]) / wk[k].length, g = w(k); return { l: new Date(fromKey(k)).getDate() + '.', v, c: 'var(--day)', t: 'Woche ab ' + fmtDate(fromKey(k)) + ': ' + fmt(v, 0) + ' Schritte am Tag' + (g ? ', Gewicht ' + fmt(g, 1) + ' kg' : '') }; });
+  return `<div class="sec"><h2>Schritte</h2><p class="mu sm">Schnitt pro Tag, Woche für Woche</p>${barChart(bars, { idle: 'Tippe auf eine Woche, dann siehst du dazu dein Gewicht.' })}</div>`;
+}
+// on the page about him, in words and without numbers
+function ringBody() {
+  if (!Ring.on()) return ''; const d = Ring.day(), st = Ring.state(), mv = Ring.move();
+  const a = !d || !d.sl ? 'Für letzte Nacht liegen noch keine Daten vor.' : st === 'low' ? 'Heute hat er Augenringe, weil du nicht gut erholt bist.' : st === 'high' ? 'Heute ist er hellwach, weil du gut erholt bist.' : 'Heute sieht er normal aus, deine Nacht war in Ordnung.';
+  return `<div class="sec"><h2>Was er von deinem Ring hat</h2><p class="mu">${a} ${mv === 'lazy' ? 'Du bist wenig gelaufen, deshalb sitzt er viel herum.' : mv === 'brisk' ? 'Du bist viel gelaufen, deshalb ist er ständig unterwegs.' : ''} Nach einem harten Training schwitzt er. Dein Schlaf kostet ihn nie Glanz oder Level.</p></div>`;
+}
+const ringBtn = () => { const d = S.draft; return d && !d.editOf && !d.ringed && S.settings.ringBtn !== false && Date.now() - d.start < 15 * 60000 ? '<button class="btn wide" id="ringBtn" data-act="ringStart" style="margin-top:8px">Ring starten</button>' : ''; };
 
 /* ===================== Life: Murmel mirrors the training ===================== */
 // Everything here is worked out from the sessions. Nothing has to be tapped in.
@@ -2087,14 +2200,14 @@ function lifeState(A, now = Date.now()) {
 // Options for drawing him as he is right now.
 function meOpts(A, more = {}) {
   const L = A.life, r = (A.rank.i + A.rank.pct) / RANKS.length, m = g => clamp((.08 + .45 * r + .9 * L.gain[g]) * (.7 + .3 * Math.min(1, L.str[g] * 1.25)), .04, 1);
-  return { veins: A.marble.veins, scratch: A.scratch, mu: { a: (m('push') + m('pull')) / 2, c: m('push'), l: m('legs') }, fat: L.fat, dust: L.dusty ? Math.min(3, L.idle - 4) : 0, mood: meMood(A), pose: L.sore.arms ? 'sore' : '', wob: L.sore.legs, ...more };
+  return { veins: A.marble.veins, scratch: A.scratch, mu: { a: (m('push') + m('pull')) / 2, c: m('push'), l: m('legs') }, fat: L.fat, dust: L.dusty ? Math.min(3, L.idle - 4) : 0, mood: meMood(A), bags: Ring.state() === 'low', fresh: Ring.state() === 'high', sweat: Ring.sweat(A), pose: L.sore.arms ? 'sore' : '', wob: L.sore.legs, ...more };
 }
 function meMood(A) {
   const L = A.life, x = L.lastSess; if (!x || L.paused) return '';
   if (L.dusty) return 'grumpy';
   if (x.prs && L.now - (x.s.end || x.s.start) < 3 * 3600000) return 'proud';
   if (L.night && !S.draft) return 'sleepy';
-  return x.prs && L.days < 1 ? 'proud' : L.energy < .35 ? 'tired' : '';
+  return Ring.state() === 'low' ? 'tired' : x.prs && L.days < 1 ? 'proud' : L.energy < .35 ? 'tired' : '';
 }
 
 /* ---------- what he says ---------- */
@@ -2298,7 +2411,7 @@ const Alive = {
     const m = meMood(A), bench = A.level.n >= FURN[1][0];
     if (vis) return ['vis', '', 0];
     if (m === 'sleepy') return bench ? ['sleep', 'sleep', 0] : ['mid', '', 0];
-    if (bench && (m === 'tired' || A.life.sore.legs)) return ['bench', 'idle', 0];
+    if (bench && (m === 'tired' || A.life.sore.legs || Ring.move() === 'lazy')) return ['bench', 'idle', 0];
     return ['mid', '', 0];
   },
   svg(pose, live, more = {}) { const A = analyze(), m = meMood(A), sl = pose === 'sleep'; return marbleSVG(A.rank.i, meOpts(A, { deco: this.deco, ...(pose && !(A.life.sore.arms && pose === 'flex') ? { pose } : {}), live, ...(live ? { wob: 0 } : {}), ...(sl ? { blanket: 1, mood: 'sleepy', wob: 0 } : m === 'sleepy' && live ? { mood: '' } : {}), ...more })); },
@@ -2317,6 +2430,7 @@ const Alive = {
     if (this.spot === 'sleep') return this.next(20000);
     const A = analyze(), L = A.life, m = meMood(A), bench = this.has(1), dbs = this.has(3), tired = m === 'tired' || L.sore.legs, arms = L.sore.arms;
     let pool = tired ? ['stand', ...(bench ? ['sit', 'sit', 'sit'] : []), 'look'] : L.dusty ? ['stand', 'look', 'rug', ...(bench ? ['sit'] : [])] : ['look', 'squat', 'flex', 'rug', 'stand', ...(bench ? ['sit'] : []), ...(dbs && !arms ? ['curl', 'over', 'curl'] : [])];
+    const mv = Ring.move(); if (mv === 'lazy' && !L.dusty) pool = ['stand', 'look', ...(bench ? ['sit', 'sit', 'sit'] : ['rug'])]; if (mv === 'brisk' && !tired) pool = pool.filter(a => a !== 'stand' && a !== 'sit').concat('look', 'rug');
     if ($('#vis')) pool = ['talk', 'joint', 'stand2'];
     pool = pool.filter(a => a !== this.last); this.go(pool[Math.floor(Math.random() * pool.length)]);
   },
@@ -2324,7 +2438,7 @@ const Alive = {
     this.last = a;
     if (a === 'talk') return this.visit(1); if (a === 'joint') return this.visit(2);
     const [spot, pose, live, sec] = a === 'stand2' ? ['vis', 'hips', 0, 6] : ACTS[a];
-    this.walk(spot, () => { this.pose(pose, live); this.next(sec * 1000); });
+    this.walk(spot, () => { this.pose(pose, live); this.next(sec * (Ring.move() === 'brisk' ? 500 : 1000)); });
   },
   pose(pose, live, more) { const f = $('#me .fig'); if (f) f.innerHTML = this.svg(pose, live, more); this.act = pose; },
   walk(spot, then) {
@@ -2421,7 +2535,9 @@ function vHome() {
   ${egg ? `<p style="margin-top:8px">${egg.e} ${esc(egg.t)}</p>` : ''}
   ${lifeHead(A, egg)}
   ${endBlock(A)}
+  ${d || doneToday ? '' : ringTip()}
   ${d ? `<button class="btn pri wide big" style="margin-top:20px" data-act="openSess">${esc(name)} fortsetzen, ${draftDone()} von ${draftAll()}</button>` : `<button class="btn ${doneToday ? '' : 'pri'} wide big" style="margin-top:20px" data-act="start" data-day="${day}">${esc(name)} starten</button>
+  ${!doneToday && Ring.state() === 'low' ? `<button class="btn wide" style="margin-top:10px" data-act="start" data-day="${day}" data-light="1">Leichter, ein Satz weniger</button>` : ''}
   <div class="grid2" style="margin-top:10px"><button class="btn" data-act="start" data-day="${day}" data-quick="1">Kurz, 30 min</button><button class="btn" data-act="pickDay">Anderer Tag</button></div>
   <div class="today"><h2>${esc(name)}</h2><p class="mu">${doneToday ? esc(dayTitle(doneToday)) + ' ist geschafft, das hier kommt als Nächstes. ' : ''}${esc(dm.focus)}, etwa ${estMinutes(day)} Minuten</p><button class="link" data-act="layout" data-day="${day}">Aufbau auf einen Blick</button></div>
   ${ladderRow(day)}
@@ -2488,6 +2604,7 @@ function vWeight() {
       ${R.left > 0 ? `<p style="margin-top:8px;font-weight:600">Noch ${fmt(R.left, 1)} kg bis ${fmt(S.settings.goalW, 1)} kg</p>` : ''}<p class="mu" style="margin-top:6px">${R.text}</p></div>
     <button class="btn pri wide" style="margin-top:18px" data-act="addWeight">Messung eintragen</button>
     ${b.length ? `<div class="sec">${roadChart()}</div>` : ''}
+    ${ringSteps()}
     ${wa.length >= 2 ? `<div class="sec"><h2>Taille</h2>${lineChart([{ pts: wa.map(x => [x.t, x.cm]), color: 'var(--tx)', dots: true, hover: p => fmt(p[1], 1) + ' cm' }], { h: 140, idle: 'Zuletzt ' + fmt(wa[wa.length - 1].cm, 1) + ' cm.' })}</div>` : ''}
     ${b.length ? `<details class="fold sec"><summary>Alle Messungen<small>${b.length}</small></summary><div class="list">${b.slice().reverse().slice(0, 60).map(x => `<button class="li" data-act="delBody" data-t="${x.t}"><span class="grow">${fmtDate(x.t, true)}</span><span class="mu sm">${x.fat ? fmt(x.fat, 1) + ' % Fett' : ''}</span><b style="min-width:70px;text-align:right">${fmt(x.w, 1)} kg</b></button>`).join('')}<p class="mu sm">Tippe auf eine Messung, um sie zu löschen.</p></div></details>` : ''}
     <button class="link" data-act="importCsv">CSV von RENPHO importieren</button>`;
@@ -2506,6 +2623,7 @@ function vMurmel() {
   <p style="margin-top:16px;font-weight:600">Level ${A.level.n}. ${fmt(A.glanz, 0)} Glanz, noch ${fmt(rk.toGo, 0)} bis ${rk.nextName}</p><div class="bar" style="margin-top:10px"><i style="width:${rk.pct * 100}%"></i></div>
   ${sessBars(m.veins)}<p class="mu" style="margin-top:12px">${n ? (n === 1 ? 'Ein Balken für deine erste Einheit' : 'Jeder Balken ist eine Einheit') + ' aus dieser Stufe, mit goldener Spitze bei einem Rekord.' + (GEAR[rk.i + 1] ? ' ' + RANKS[rk.i + 1].n + ' bringt dir ' + GEAR[rk.i + 1] + '.' : '') + (A.scratch ? ' <b>' + (A.scratch > 1 ? A.scratch + ' Kratzer' : 'Ein Kratzer') + ' von verpassten Wochen.</b> Zwei volle Wochen am Stück polieren sie weg.' : '') : 'Jede Einheit wird hier ein Balken in der Farbe ihres Tages.'}</p>
   <div class="sec"><h2>Sein Körper ist dein Training</h2><div class="list">${GROUPS.map(g => `<div class="li" style="padding:11px 0"><span class="grow"><b class="c-${DAYMETA[g].col}">${GN[g]}</b><br><span class="mu sm">${A.life.last[g] ? 'zuletzt ' + relDay(A.life.last[g]) : 'noch nie trainiert'}</span></span><span style="text-align:right"><b>${A.life.gain[g] >= 0 ? '+' : '−'}${fmt(Math.abs(A.life.gain[g]) * 100, 0)} %</b><br><span class="mu sm">Kraft seit Beginn</span></span></div>`).join('')}</div><p class="mu sm" style="margin-top:8px">Push formt Brust und Arme, Pull die Arme, Legs die Beine. Ab dem sechsten Tag ohne die Muskelgruppe wird sie wieder dünner. Schlanker wird er mit deinem Gewicht.</p></div>
+  ${ringBody()}
   <div class="sec"><h2>Was auf dem Spiel steht</h2>${stakeInfo(A)}</div>
   <div class="sec"><h2>Sein Zimmer</h2><p class="mu">${nextFurn(A.level.n) ? 'Als Nächstes zieht ein: <b style="color:var(--tx)">' + nextFurn(A.level.n)[1] + '</b> ab Level ' + nextFurn(A.level.n)[0] + '.' : 'Alles ist eingezogen.'} Besiegte Bosse lassen etwas auf dem Regal, und deine gesammelten Götter kommen zu Besuch.</p></div>
   ${hallHTML()}
@@ -2569,7 +2687,7 @@ function renderSession() {
       <div class="grow"><b>${d.editOf ? 'Bearbeiten: ' : ''}${esc(dayTitle(d))}</b> <span class="mu" id="sessClock">${d.editOf ? fmtDate(d.start, true) : fmtDur((Date.now() - d.start) / 1000)}</span></div>
       <button class="iconbtn" data-act="overview" aria-label="Übersicht">${icon('list')}</button>
       <button class="iconbtn" data-act="sessMenu" aria-label="Optionen">${icon('dots')}</button>
-    </div><div class="fx-prog" id="fxProg">${progHTML()}</div>${arenaHTML()}${d.editOf || S.settings.arenaOff ? '<p class="mu sm" id="duel" style="text-align:center;min-height:20px">' + duelLine() + '</p>' : ''}</div>
+    </div><div class="fx-prog" id="fxProg">${progHTML()}</div>${ringBtn()}${arenaHTML()}${d.editOf || S.settings.arenaOff ? '<p class="mu sm" id="duel" style="text-align:center;min-height:20px">' + duelLine() + '</p>' : ''}</div>
   <div class="fx-track" id="track">${FX.cards.map((g, c) => `<section class="fx-card" id="card-${c}"><div class="fx-in">${cardHTML(c)}</div></section>`).join('')}<section class="fx-card" id="card-${FX.cards.length}"><div class="fx-in">${summaryHTML()}</div></section></div>
   <div class="fx-dock" id="dock"></div>`;
   const tr = $('#track');
@@ -2708,7 +2826,7 @@ function setVal(i, j, f, v, propagate, warm) {
 }
 function toggleDone(i, j, warm) {
   const d = S.draft, e = d.ex[i], ex = S.exercises[e.id], s = (warm ? e.warm : e.sets)[j], c = cardOf(i);
-  s.done = !s.done; FX.sel = null;
+  s.done = !s.done; FX.sel = null; if (!d.editOf) { if (s.done) s.at = Date.now(); else delete s.at; }
   if (s.done) {
     if (!(num(s.r) > 0)) s.r = ex.min;
     buzz(25); beep(988, .07, .12);
@@ -2729,7 +2847,7 @@ function finishSession(force) {
   if (open && !force) return confirmSheet(open + (open === 1 ? ' Satz ist' : ' Sätze sind') + ' noch offen. Trotzdem ' + (d.editOf ? 'speichern' : 'beenden') + '?', d.editOf ? 'Speichern' : 'Beenden', 'finishForce');
   closeSheet(); Timer.stop(true); $('#toast').classList.remove('show');
   const clean = { id: d.id, day: d.day, start: d.start, end: d.end || Date.now(), note: d.note || '', ...(d.label ? { label: d.label } : {}), ...(d.quick ? { quick: true } : {}), ...(d.light ? { light: true } : {}), ...(d.deload ? { deload: true } : {}),
-    ex: d.ex.map(e => ({ id: e.id, note: e.note || '', ...(e.effort ? { effort: e.effort } : {}), ...(e.ss ? { ss: e.ss } : {}), ...(e.ratio ? { ratio: e.ratio } : {}), sets: e.sets.map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, done: !!s.done })) })) };
+    ex: d.ex.map(e => ({ id: e.id, note: e.note || '', ...(e.effort ? { effort: e.effort } : {}), ...(e.ss ? { ss: e.ss } : {}), ...(e.ratio ? { ratio: e.ratio } : {}), sets: e.sets.map(s => ({ w: num(s.w) || 0, r: num(s.r) || 0, done: !!s.done, ...(s.done && s.at ? { at: s.at } : {}) })) })) };
   document.body.classList.remove('insess'); $('#sess').classList.remove('show'); lockScreen(false);
   if (d.editOf) {
     const k = S.sessions.findIndex(s => s.id === d.editOf); clean.id = d.editOf;
@@ -2820,6 +2938,7 @@ function sessDetailSheet(id) {
   const i = sessInfo(id);
   sheet(`<h2 class="c-${dayMeta(s.day).col}" style="font-size:30px">${esc(dayTitle(s))}</h2><p class="mu" style="margin-top:4px">${fmtDateLong(s.start)}, ${fmtTime(s.start)} Uhr. ${fmtMin(s.end - s.start)}, ${i.setsDone} Sätze, +${i.glanz} Glanz</p>
   ${s.ex.map(e => { const ex = S.exercises[e.id] || { name: e.id }, T = isTime(ex); return `<div style="margin-top:16px"><p><b>${esc(shortName(ex.name))}</b>${i.prList.includes(e.id) ? ' <span class="c-day">Rekord</span>' : ''}${e.effort ? ' <span class="mu sm">' + FEEL[e.effort] + '</span>' : ''}</p><p class="mu">${e.sets.map(x => `<span style="${x.done ? '' : 'text-decoration:line-through;opacity:.6'}">${T ? x.r + ' s' : fmt(x.w, 2) + ' × ' + x.r}</span>`).join(', ')}${e.ratio === '21' ? ' <span class="sm">(Stack, am Griff die Hälfte)</span>' : ''}</p>${e.note ? `<p class="sm">${esc(e.note)}</p>` : ''}</div>`; }).join('')}
+  ${ringSession(s)}
   ${s.note ? `<p class="note" style="margin-top:16px">${esc(s.note)}</p>` : ''}
   <div class="row" style="margin-top:20px"><button class="btn ghost grow" data-act="editSess" data-id="${id}">Bearbeiten</button><button class="btn danger" data-act="askDelSess" data-id="${id}">Löschen</button></div>`);
 }
@@ -2874,6 +2993,7 @@ function settingsView() {
     <button class="btn pri wide" style="margin-top:12px" data-act="syncNow">Jetzt synchronisieren</button><p class="mu sm" id="syncInfo" style="margin-top:10px">${st.lastSync ? 'Zuletzt ' + relDay(st.lastSync) + ' um ' + fmtTime(st.lastSync) + '.' : 'Noch nie synchronisiert.'}${st.lastCopy ? ' Kopie für Claude: ' + relDay(st.lastCopy) + '.' : ''}</p>
     <div class="list">${tog('autoSync', 'Automatisch hochladen')}${tog('driveCopy', 'Kopie für Claude anlegen')}</div>
     <button class="btn wide" style="margin-top:10px" data-act="archList">Alte Daten im Drive suchen</button>${S.archive ? `<p class="mu sm" style="margin-top:10px">${Object.keys(S.archive.best || {}).length} alte Bestwerte geladen.</p><button class="link" data-act="archClear">Alte Bestwerte entfernen</button>` : ''}`)}
+  ${fold('ring', 'Ring', st.ring === false ? 'aus' : Ring.d ? relDay(Ring.d.updated) + ', ' + fmtTime(Ring.d.updated) : 'keine Daten', `<p class="mu sm">GitHub holt deine Werte tagsüber etwa alle 30 Minuten bei Ultrahuman ab, manchmal verspätet.${Ring.d ? ' Zuletzt ' + relDay(Ring.d.updated) + ' um ' + fmtTime(Ring.d.updated) + '.' : ''}${Ring.err ? ' ' + Ring.err : ''}</p><button class="btn wide" style="margin-top:12px" data-act="ringLoad">Jetzt neu laden</button><div class="list" style="margin-top:8px">${tog('ring', 'Ringdaten verwenden')}${tog('ringBtn', 'Knopf "Ring starten" im Training')}</div><p class="mu sm" style="margin-top:10px">Der Knopf braucht einen Kurzbefehl auf deinem iPhone mit dem Namen "Ring starten" und der Aktion "App öffnen", dort Ultrahuman wählen.</p>`)}
   ${fold('cal', 'Termine', '', `<p class="mu sm">Erstellt einen wiederkehrenden Termin mit Erinnerung 30 Minuten vorher.</p><div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap">${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="chip ${(st.calDays || []).includes(d) ? 'on' : ''}" data-act="calDay" data-d="${d}">${WD[d]}</button>`).join('')}</div><div class="row" style="margin-top:12px"><input class="f" type="time" data-set="calTime" value="${esc(st.calTime)}" style="max-width:130px" aria-label="Uhrzeit"><button class="btn grow" data-act="exportIcs">Kalenderdatei laden</button></div>`)}
   ${fold('data', 'Daten', S.sessions.length + ' Einheiten', `<div class="grid2"><button class="btn" data-act="exportJson">Backup sichern</button><button class="btn" data-act="importJson">Backup laden</button><button class="btn" data-act="csvTraining">CSV Training</button><button class="btn" data-act="csvBody">CSV Körper</button></div><button class="btn wide" style="margin-top:10px" data-act="importCsv">CSV importieren</button>
     <p class="lb" style="margin-top:22px">Sicherungen auf diesem Gerät</p><div id="snaps" class="mu sm">Lädt …</div>${S.photos.length ? `<button class="btn wide" style="margin-top:14px" data-act="oldPhotos">Alte Fotos ansehen (${S.photos.length})</button>` : ''}<button class="btn danger wide" style="margin-top:20px" data-act="askReset">Alle Daten löschen</button>`)}
@@ -3392,7 +3512,7 @@ function quickBar(n) {
 let TREND_EX = '';
 function trendHTML() {
   const A = analyze(), counts = Object.keys(S.exercises).map(id => [id, exHistory(id).length]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
-  if (!counts.length) return '<p class="empty">Trends erscheinen nach den ersten Einheiten.</p>';
+  if (!counts.length) return ringTrends() || '<p class="empty">Trends erscheinen nach den ersten Einheiten.</p>';
   if (!TREND_EX || !counts.some(x => x[0] === TREND_EX)) TREND_EX = counts[0][0];
   const ex = S.exercises[TREND_EX], T = isTime(ex), h = exHistory(TREND_EX), gain = h[0].e1 > 0 ? (h[h.length - 1].e1 / h[0].e1 - 1) * 100 : 0, wl = A.weekList.slice(-10);
   const wk = [], now = weekStart(Date.now()); for (let i = 5; i >= 0; i--) wk.push(weekStart(now - i * 7 * DAYMS + 12 * 3600000));
@@ -3400,6 +3520,7 @@ function trendHTML() {
   for (const s of finished()) { const wi = wk.indexOf(weekStart(s.start)); if (wi < 0) continue; for (const e of s.ex) { const d = S.exercises[e.id]; if (d && grid[d.muscle]) grid[d.muscle][wi] += doneSets(e).length; } }
   return `<div class="sec chips">${counts.map(([id]) => `<button class="chip ${id === TREND_EX ? 'on' : ''}" data-act="trendEx" data-id="${id}">${esc(shortName(S.exercises[id].name))}</button>`).join('')}</div>
     <div style="margin-top:20px"><h2>${esc(shortName(ex.name))}</h2><p class="mu sm" style="margin-top:4px">${T ? 'Haltezeit in Sekunden' : 'Geschätzte Kraft für eine Wiederholung in kg'}${h.length > 1 ? ', ' + (gain >= 0 ? '+' : '−') + fmt(Math.abs(gain), 0) + ' % seit dem ersten Mal' : ''}</p>${lineChart([{ pts: h.map(e => [e.t, e.e1, e]), color: 'var(--day)', w: 2.5, dots: true, hover: p => setsText(p[2].sets, T) }], { h: 180, idle: 'Tippe auf die Kurve für die Sätze.' })}</div>
+    ${ringTrends()}
     <div class="sec"><h2>Bewegtes Gewicht pro Woche</h2>${barChart(wl.map(w => ({ l: new Date(fromKey(w.k)).getDate() + '.', v: w.vol, c: w.status === 'met' ? 'var(--day)' : 'var(--s3)', t: 'Woche ab ' + fmtDate(fromKey(w.k)) + ': ' + fmt(w.vol, 0) + ' kg' })), { idle: 'Farbig: Wochenziel erreicht.' })}</div>
     <div class="sec"><h2>Sätze pro Muskel</h2><p class="mu sm">Die letzten sechs Wochen, rechts die aktuelle. Fett heißt: im Zielbereich oder darüber.</p><div class="list">${MUSCLES.map(m => `<div class="li" style="gap:4px;padding:9px 0"><span class="grow">${m}</span>${grid[m].map(v => `<span class="tcell" style="${v >= Math.max(1, SET_TARGET[m][0]) ? 'color:var(--tx);font-weight:700' : 'color:var(--mu2);font-weight:400'}">${v}</span>`).join('')}</div>`).join('')}</div></div>`;
 }
@@ -3477,6 +3598,8 @@ function planReset() {
   S.days = defaultDays(); S.planV = PLAN_VERSION; save(); closeSheet(); if ($('#over').classList.contains('show')) settingsView(); render(); toast('Neuer Plan ist aktiv');
 }
 Object.assign(ACT, {
+  ringStart: () => { if (S.draft) S.draft.ringed = 1; save(); flush(); const b = $('#ringBtn'); if (b) b.remove(); location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Ring starten'); },
+  ringLoad: async () => { await Ring.load(true); settingsView(); render(); toast(Ring.err || 'Ringdaten geladen'); },
   sameSet: () => sameSet(), voice: () => Voice.start(),
   trendEx: el => { TREND_EX = el.dataset.id; render(); },
   askPlanReset: () => askPlanReset(), planReset: () => planReset(),
@@ -3507,10 +3630,11 @@ function bind() {
 async function init() {
   await loadState();
   try { localStorage.removeItem('murmel:apikey'); } catch (e) { }
-  bind(); render(); Backup.daily(); updateBadge();
+  bind(); render(); Backup.daily(); updateBadge(); Ring.init();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) Ring.load(); });
   if (S.draft && !S.draft.editOf && Date.now() - S.draft.start < 4 * 3600000) openSession();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => { });
-  window.__murmel = { get S() { return S; }, set S(v) { S = v; }, analyze, suggest, cycleState, render, ACT, importCSVText, rankFor, Timer, migrate, exHistory, coachHints, road, ssClash, Copy, Sync, newGame, invalidate: () => { _Astamp = -1; }, deloadInfo, nextW, snapW, recapData, Story, FX };
+  window.__murmel = { get S() { return S; }, set S(v) { S = v; }, analyze, suggest, cycleState, render, ACT, importCSVText, rankFor, Timer, migrate, exHistory, coachHints, road, ssClash, Copy, Sync, newGame, invalidate: () => { _Astamp = -1; }, deloadInfo, nextW, snapW, recapData, Story, FX, Ring, meMood };
 }
 document.addEventListener('DOMContentLoaded', init);
 </script>
